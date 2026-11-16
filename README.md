@@ -67,5 +67,5 @@ The dataset is a Grips Intelligence model estimate built from web crawls of ther
 | Name | GitHub | Track |
 |---|---|---|
 | Mark Liu | @markhenanliu | TBD |
-| TBD | TBD | TBD |
-| TBD | TBD | TBD |
+| Rou Sun | @rou-sun | TBD |
+| Cynthia | @cynthia250401 | TBD |
