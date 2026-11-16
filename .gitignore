@@ -1,0 +1,39 @@
+# --- Data: never commit (licensed Grips Intelligence data, large files) ---
+data/raw/*
+data/interim/*
+data/processed/*
+!data/**/.gitkeep
+*.parquet
+*.csv
+*.pkl
+*.feather
+
+# --- Course materials (copyrighted; share via the course site, not git) ---
+*.pdf
+class_material/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.env
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- Large model artifacts ---
+models/
+*.joblib
+
+# --- OS / editors ---
+.DS_Store
+.vscode/
+.idea/
