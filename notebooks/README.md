@@ -2,16 +2,17 @@
 
 Numbered so they run in order. Each notebook reads from `data/` and writes its outputs back to `data/interim/` or `data/processed/`, never to `data/raw/`.
 
-| # | Notebook | Step | Reads | Writes |
-|---|---|---|---|---|
-| 01 | `01_exploration.ipynb` | 1. Exploration | raw | figures |
-| 02 | `02_data_quality.ipynb` | 2. Data quality | raw | `interim/sales_clean.parquet` |
-| 03 | `03_title_features.ipynb` | Track A | interim | `processed/title_features.parquet` |
-| 04 | `04_hedonic_model.ipynb` | Track B | processed | model metrics, figures |
-| 05 | `05_price_indices.ipynb` | Track B | processed | `processed/brand_price_index.parquet` |
-| 06 | `06_dom_markdowns.ipynb` | Track C | interim | `processed/dom_markdowns.parquet` |
-| 07 | `07_forecast.ipynb` | Track C | interim | `processed/forecast.parquet` |
-| 08 | `08_sourcing_scorecard.ipynb` | Join | processed | `processed/scorecard.parquet`, figures |
+| # | Notebook | Step | Track | Reads | Writes |
+|---|---|---|---|---|---|
+| 01 | `01_exploration.ipynb` | 1. Exploration | All | raw | figures |
+| 02 | `02_data_quality.ipynb` | 2. Data quality | All | raw | `interim/sales_clean.parquet` |
+| 03 | `03_title_features.ipynb` | 3–4 | A | interim | `processed/title_features.parquet` |
+| 04 | `04_hedonic_model.ipynb` | 3–4a, prediction fit | B | interim, 03 | `processed/hedonic_predictions.parquet`, metrics |
+| 05 | `05_price_indices.ipynb` | 3–4a, index fit | B | interim, 03 | `processed/brand_price_index.parquet` |
+| 06 | `06_markdowns.ipynb` | 1 / 5 | A | interim | `processed/markdowns.parquet` |
+| 07 | `07_sell_speed.ipynb` | 3–4c, DOM + classifier | C | interim, 03, 04 | `processed/sell_speed.parquet`, metrics |
+| 08 | `08_forecast.ipynb` | 3–4b | C | interim | `processed/forecast.parquet`, metrics |
+| 09 | `09_sourcing_scorecard.ipynb` | 3–4d, 5 | A leads, all | processed | `processed/scorecard.parquet`, figures |
 
 ## Conventions
 

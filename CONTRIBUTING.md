@@ -8,7 +8,7 @@
 4. Push and open a pull request (PR) into `main`. Describe what changed and paste key numbers or a chart.
 5. One teammate reviews and approves; the author merges (squash merge).
 
-`main` should always run: anyone can clone it and run notebooks 01 → 08 in order.
+`main` should always run: anyone can clone it and run notebooks 01 → 09 in order.
 
 ## Rules
 

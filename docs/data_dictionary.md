@@ -16,13 +16,15 @@ One row per sold listing, as estimated by Grips Intelligence from crawls of ther
 | `units` | int | Units sold | 0% | Always 1 |
 | `revenue_usd` | float | `price_usd × units` | <0.01% | Identical to `price_usd` |
 
-## Derived fields (created in notebooks 02 and 06)
+## Derived fields
 
-| Field | Definition |
-|---|---|
-| `is_duplicate` | Later occurrence of a `listing_id` already seen |
-| `in_broken_window` | Date falls in 18 Feb – 4 Apr 2026 (missing days and backfill spikes) |
-| `brand_clean` | `brand_slug` with generic words mapped to `unbranded` and missing brands recovered from title or slug |
-| `est_list_date` | Earliest date on which the running maximum of daily `listing_id`s passes this ID |
-| `dom` | **DOM (days on market)** = `date − est_list_date` |
-| `markdown_flag` | `price_usd` has cents of .25, .50 or .75 |
+| Field | Definition | Notebook |
+|---|---|---|
+| `is_duplicate` | Later occurrence of a `listing_id` already seen | 02 |
+| `in_broken_window` | Date falls in the broken window set by the rule in PROPOSAL §2 (provisionally 18 Feb – 4 Apr 2026) | 02 |
+| `brand_clean` | `brand_slug` with generic words mapped to `unbranded` and missing brands recovered from title or slug | 02 / 03 |
+| `markdown_flag` | `price_usd` has cents of .25, .50 or .75 | 06 |
+| `est_list_date` | Earliest date on which the running maximum of daily `listing_id`s passes this ID; missing for IDs older than the data | 07 |
+| `dom` | **DOM (days on market)** = `date − est_list_date` | 07 |
+| `fast_seller` | `dom ≤ 30` (sell-speed classifier target) | 07 |
+| `pred_log_price` | Hedonic prediction-fit estimate of log price from item attributes only | 04 |
