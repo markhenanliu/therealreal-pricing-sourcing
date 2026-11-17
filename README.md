@@ -6,9 +6,7 @@ Using 3.2 million sold listings (women's handbags, shoes and jewelry, Feb 2025 �
 
 1. **Hedonic price model**: predicts an item's sold price from its brand, category and title, and shows which title attributes move price.
 2. **Brand price indices**: quality-adjusted price trends per brand over time (the Chanel handbag case at scale).
-3. **Sell-speed classifier**: predicts whether an item sells within 30 days of listing.
-4. **Supply/volume forecast**: weekly items sold by category and top brand.
-5. **Sourcing scorecard**: ranks brand × subcategory segments by price trend, sell speed, markdown intensity and forecast growth, to guide where TRR's sales team sources inventory.
+3. **Sourcing scorecard**: a 2×2 of brand × subcategory segments by price momentum and sell speed (days on market), with markdown share and supply growth, to guide where TRR's sales team sources inventory.
 
 The full plan, data findings and timeline are in **[docs/PROPOSAL.md](docs/PROPOSAL.md)**.
 
@@ -46,7 +44,7 @@ pytest
 ├── docs/
 │   ├── PROPOSAL.md        # plan, data findings, work split, decision log
 │   └── data_dictionary.md # columns, derived fields, known issues
-├── notebooks/             # numbered analysis notebooks 01–09 (see notebooks/README.md)
+├── notebooks/             # numbered analysis notebooks 01–07 (see notebooks/README.md)
 ├── reports/figures/       # charts exported for the deck
 ├── src/trr/               # reusable code: paths, loading, cleaning, plotting
 ├── tests/                 # pytest checks on loading and cleaning

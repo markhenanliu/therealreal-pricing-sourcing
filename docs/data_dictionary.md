@@ -24,7 +24,6 @@ One row per sold listing, as estimated by Grips Intelligence from crawls of ther
 | `in_broken_window` | Date falls in the broken window set by the rule in PROPOSAL §2 (provisionally 18 Feb – 4 Apr 2026) | 02 |
 | `brand_clean` | `brand_slug` with generic words mapped to `unbranded` and missing brands recovered from title or slug | 02 / 03 |
 | `markdown_flag` | `price_usd` has cents of .25, .50 or .75 | 06 |
-| `est_list_date` | Earliest date on which the running maximum of daily `listing_id`s passes this ID; missing for IDs older than the data | 07 |
-| `dom` | **DOM (days on market)** = `date − est_list_date` | 07 |
-| `fast_seller` | `dom ≤ 30` (sell-speed classifier target) | 07 |
+| `est_list_date` | Earliest date on which the running maximum of daily `listing_id`s passes this ID; missing for IDs older than the data | 06 |
+| `dom` | **DOM (days on market)** = `date − est_list_date`; used only for items listed Aug 2025 – May 2026 (see PROPOSAL §4) | 06 |
 | `pred_log_price` | Hedonic prediction-fit estimate of log price from item attributes only | 04 |
