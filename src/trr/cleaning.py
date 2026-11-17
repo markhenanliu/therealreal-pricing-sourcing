@@ -1,58 +1,67 @@
 """Cleaning rules for the raw sales table (used by notebooks/02_data_quality.ipynb).
 
-The cleaned table keeps every raw column unchanged and only adds columns, so code
-written against the raw schema (e.g. Track B's ``trr.pricing.load_pricing_sample``)
-reads ``data/interim/sales_clean.parquet`` without changes.
+The cleaned table keeps all 11 raw columns with their original names and dtypes and
+only adds columns, so code written against the raw schema (e.g. Track B's
+``trr.pricing.load_pricing_sample``) reads ``data/interim/sales_clean.parquet``
+unchanged.
 
-Added columns
--------------
-brand_clean               ``brand_slug`` stripped and lowercased; generic jewelry words
-                          -> "unbranded"; missing or empty -> "unknown" (same rule as
-                          Track B's ``prepare_pricing_data``).
-valid_price               ``price_usd`` is present and > 0 (pricing models use only these).
-in_broken_window          Sale date falls inside the Feb-Apr 2026 broken window.
-is_isolated_abnormal_day  Sale date is abnormal by the same rule but outside the window
-                          (e.g. one-day crawl spikes or dips elsewhere in the data).
+Steps, in the order ``clean_sales`` applies them:
 
-The broken-window rule (docs/PROPOSAL.md, section 2): a day is abnormal if it is
-missing, or if its deduplicated row count is below 50% or above 200% of the rolling
-28-day median. Abnormal days fewer than 7 days apart are merged into clusters; the
-window runs from the first to the last day of the clusters that touch Feb-Apr 2026.
-The detected window is stored in ``broken_window.json`` next to this module, because
-``trr.config`` is shared with other tracks and is not edited here.
+1. ``dedupe_listings``: keep the first (earliest-dated) occurrence of each listing_id.
+2. ``detect_broken_window``: find the Feb-Apr 2026 crawl outage on the deduplicated
+   daily counts (rule below), plus the isolated abnormal days outside it.
+3. ``drop_invalid_rows``: drop rows with a missing or zero price, or a missing title.
+4. ``add_brand_clean``: ``brand_clean`` from ``brand_slug`` (Track B's rule).
+5. ``add_window_flags``: ``in_broken_window`` and ``is_isolated_abnormal_day``.
+
+Broken-window rule (docs/PROPOSAL.md v2, section 2): a day is abnormal if it has no
+rows, or if its deduplicated row count is below 50% or above 200% of the median of
+the surrounding 28 days (14 before, 14 after; the day itself and missing days are
+left out). Within Feb-Apr 2026 the window runs from the first to the last abnormal
+day, merging abnormal days fewer than 7 days apart; a cluster that crosses the edge
+of Feb-Apr is kept whole. Abnormal days outside the window are "isolated".
+
+The detected window is written to ``data/interim/broken_window.json``.
+``trr.config`` is shared with other tracks and is not edited here;
+``load_broken_window`` falls back to ``trr.config.BROKEN_WINDOW`` when the JSON is absent.
 """
 
 from __future__ import annotations
 
 import json
 import warnings
+from dataclasses import dataclass, field
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+from numpy.lib.stride_tricks import sliding_window_view
 
-from trr.config import BROKEN_WINDOW, GENERIC_BRAND_SLUGS
+from trr.config import BROKEN_WINDOW, GENERIC_BRAND_SLUGS, INTERIM_DIR
 
-BROKEN_WINDOW_FILE = Path(__file__).with_name("broken_window.json")
+BROKEN_WINDOW_FILE = INTERIM_DIR / "broken_window.json"
 
-# Period in which the broken window is searched for (docs/PROPOSAL.md, section 2).
+# Period in which the broken window is searched for (PROPOSAL section 2).
 WINDOW_SEARCH_PERIOD = (pd.Timestamp("2026-02-01"), pd.Timestamp("2026-04-30"))
 
 # Parameters of the abnormal-day rule.
-ROLLING_DAYS = 28
+SURROUNDING_DAYS = 28  # 14 before + 14 after
 LOW_RATIO = 0.5
 HIGH_RATIO = 2.0
 MAX_GAP_DAYS = 7
+
+FLAG_COLUMNS = ["brand_clean", "in_broken_window", "is_isolated_abnormal_day"]
 
 
 # --------------------------------------------------------------------------- rows
 
 
 def dedupe_listings(df: pd.DataFrame) -> pd.DataFrame:
-    """Keep one row per ``listing_id``: the earliest sale date.
+    """Keep the first occurrence of each ``listing_id``: its earliest sale date.
 
-    Ties on the same date keep the row that comes first in the input. This matches
-    Track B's ``prepare_pricing_data`` (sort by listing_id, date; keep first). The
-    result is sorted by date, then numeric listing ID.
+    Ties on the same date keep the row that comes first in the input. This is the
+    same rule as Track B's ``prepare_pricing_data``. The result is sorted by date,
+    then numeric listing ID.
     """
     out = df.sort_values(["listing_id", "date"], kind="stable").drop_duplicates("listing_id")
     order = pd.to_numeric(out["listing_id"], errors="coerce")
@@ -60,15 +69,34 @@ def dedupe_listings(df: pd.DataFrame) -> pd.DataFrame:
     return out.drop(columns="_order").reset_index(drop=True)
 
 
-def clean_brand(brand_slug: pd.Series) -> pd.Series:
-    """Normalise ``brand_slug`` into ``brand_clean`` (same rule as Track B).
+def invalid_row_reasons(df: pd.DataFrame) -> pd.DataFrame:
+    """Boolean masks for each reason a row is dropped (a row can have several)."""
+    return pd.DataFrame(
+        {
+            "price_missing": df["price_usd"].isna(),
+            "price_zero": df["price_usd"].eq(0),
+            "title_missing": df["title"].isna(),
+        },
+        index=df.index,
+    )
 
-    Missing or blank -> "unknown"; generic jewelry words (``GENERIC_BRAND_SLUGS``)
-    -> "unbranded"; everything else stripped and lowercased.
-    """
+
+def drop_invalid_rows(df: pd.DataFrame) -> pd.DataFrame:
+    """Drop rows whose price is missing or 0, or whose title is missing."""
+    keep = ~invalid_row_reasons(df).any(axis=1)
+    return df.loc[keep].reset_index(drop=True)
+
+
+def clean_brand(brand_slug: pd.Series) -> pd.Series:
+    """Track B's brand rule: missing/blank -> "unknown"; generic words -> "unbranded"."""
     brand = brand_slug.fillna("unknown").astype(str).str.strip().str.lower()
     brand = brand.mask(brand.eq(""), "unknown")
     return brand.mask(brand.isin(GENERIC_BRAND_SLUGS), "unbranded")
+
+
+def add_brand_clean(df: pd.DataFrame) -> pd.DataFrame:
+    """Return a copy with ``brand_clean`` added; ``brand_slug`` is left unchanged."""
+    return df.assign(brand_clean=clean_brand(df["brand_slug"]))
 
 
 # --------------------------------------------------------------------------- days
@@ -81,66 +109,122 @@ def daily_counts(df: pd.DataFrame) -> pd.Series:
     return counts.reindex(full, fill_value=0).rename("n_rows").rename_axis("date")
 
 
+def surrounding_median(counts: pd.Series, surrounding_days: int = SURROUNDING_DAYS) -> pd.Series:
+    """Median of the ``surrounding_days`` around each day, excluding the day itself.
+
+    Missing days (count 0) are left out so an outage does not drag the reference
+    down. At the edges of the data at least half the surrounding days must be observed.
+    """
+    half = surrounding_days // 2
+    values = counts.where(counts > 0).to_numpy(dtype=float)
+    windows = sliding_window_view(np.pad(values, half, constant_values=np.nan), 2 * half + 1)
+    windows = windows.copy()
+    windows[:, half] = np.nan  # leave out the day itself
+    n_observed = (~np.isnan(windows)).sum(axis=1)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # all-NaN windows -> NaN
+        median = np.nanmedian(windows, axis=1)
+    median[n_observed < half] = np.nan
+    return pd.Series(median, index=counts.index, name="surrounding_median")
+
+
 def flag_abnormal_days(
     counts: pd.Series,
-    rolling_days: int = ROLLING_DAYS,
+    surrounding_days: int = SURROUNDING_DAYS,
     low: float = LOW_RATIO,
     high: float = HIGH_RATIO,
 ) -> pd.DataFrame:
-    """Apply the abnormal-day rule to a daily count series.
-
-    The rolling median is centred on each day and ignores missing days (count 0),
-    so a run of missing days does not drag the reference level down. At the edges
-    of the data at least half a window of observed days is required.
-    """
-    observed = counts.where(counts > 0)
-    median = observed.rolling(rolling_days, center=True, min_periods=rolling_days // 2).median()
+    """Per-day table: count, surrounding median, ratio, is_missing, is_abnormal."""
+    median = surrounding_median(counts, surrounding_days)
     ratio = counts / median
-    out = pd.DataFrame({"n_rows": counts, "rolling_median": median, "ratio": ratio})
+    out = pd.DataFrame({"n_rows": counts, "surrounding_median": median, "ratio": ratio})
     out["is_missing"] = counts.eq(0)
     out["is_abnormal"] = out["is_missing"] | ratio.lt(low) | ratio.gt(high)
     return out
 
 
-def find_broken_window(
-    abnormal_days: pd.DatetimeIndex | pd.Series,
+def window_span(
+    abnormal_days: pd.DatetimeIndex,
     search_period: tuple[pd.Timestamp, pd.Timestamp] = WINDOW_SEARCH_PERIOD,
     max_gap_days: int = MAX_GAP_DAYS,
 ) -> tuple[pd.Timestamp, pd.Timestamp]:
-    """Return (first, last) day of the broken window, both inclusive.
+    """First and last day (inclusive) of the abnormal-day clusters touching the period.
 
-    Abnormal days fewer than ``max_gap_days`` apart form one cluster. Every cluster
-    with at least one day inside ``search_period`` belongs to the window, so a
-    cluster crossing the period's edge is kept whole.
+    Abnormal days fewer than ``max_gap_days`` apart belong to the same cluster.
     """
     days = pd.DatetimeIndex(sorted(pd.DatetimeIndex(abnormal_days).normalize().unique()))
     if days.empty:
         raise ValueError("No abnormal days given")
-    new_cluster = days.to_series().diff().dt.days.fillna(max_gap_days).ge(max_gap_days)
-    cluster_id = new_cluster.cumsum()
+    gaps = days.to_series().diff().dt.days.fillna(max_gap_days)
+    cluster = gaps.ge(max_gap_days).cumsum().to_numpy()
     start, end = (pd.Timestamp(d) for d in search_period)
-    in_period = (days >= start) & (days <= end)
-    hit = set(cluster_id[in_period])
-    if not hit:
+    hit = np.unique(cluster[(days >= start) & (days <= end)])
+    if hit.size == 0:
         raise ValueError(f"No abnormal days between {start.date()} and {end.date()}")
-    members = days[cluster_id.isin(hit).to_numpy()]
+    members = days[np.isin(cluster, hit)]
     return members.min(), members.max()
 
 
-def save_broken_window(
-    window: tuple[pd.Timestamp, pd.Timestamp],
-    path: Path = BROKEN_WINDOW_FILE,
-    **metadata,
-) -> None:
-    """Write the window (and any notes, e.g. rule parameters) to JSON."""
-    record = {"start": str(window[0].date()), "end": str(window[1].date()), **metadata}
-    path.write_text(json.dumps(record, indent=2, default=str) + "\n")
+@dataclass(frozen=True)
+class BrokenWindow:
+    """Result of ``detect_broken_window``."""
+
+    start: pd.Timestamp
+    end: pd.Timestamp
+    isolated_days: list[pd.Timestamp]
+    daily: pd.DataFrame = field(repr=False)  # per-day diagnostics
+
+    def contains(self, dates: pd.Series) -> pd.Series:
+        return dates.dt.normalize().between(self.start, self.end)
+
+
+def detect_broken_window(
+    df: pd.DataFrame,
+    search_period: tuple[pd.Timestamp, pd.Timestamp] = WINDOW_SEARCH_PERIOD,
+) -> BrokenWindow:
+    """Apply the broken-window rule to a deduplicated sales table."""
+    daily = flag_abnormal_days(daily_counts(df))
+    start, end = window_span(daily.index[daily["is_abnormal"]], search_period)
+    daily["in_broken_window"] = (daily.index >= start) & (daily.index <= end)
+    isolated = daily.index[daily["is_abnormal"] & ~daily["in_broken_window"]]
+    return BrokenWindow(start, end, list(isolated), daily)
+
+
+def add_window_flags(df: pd.DataFrame, window: BrokenWindow) -> pd.DataFrame:
+    """Return a copy with ``in_broken_window`` and ``is_isolated_abnormal_day`` added."""
+    day = df["date"].dt.normalize()
+    return df.assign(
+        in_broken_window=day.between(window.start, window.end),
+        is_isolated_abnormal_day=day.isin(window.isolated_days),
+    )
+
+
+# --------------------------------------------------------------------------- JSON
+
+
+def save_broken_window(window: BrokenWindow, path: Path = BROKEN_WINDOW_FILE) -> None:
+    """Write the window, the isolated abnormal days and the rule parameters to JSON."""
+    record = {
+        "start": str(window.start.date()),
+        "end": str(window.end.date()),
+        "isolated_abnormal_days": [str(d.date()) for d in window.isolated_days],
+        "rule": {
+            "surrounding_days": SURROUNDING_DAYS,
+            "low_ratio": LOW_RATIO,
+            "high_ratio": HIGH_RATIO,
+            "max_gap_days": MAX_GAP_DAYS,
+            "search_period": [str(d.date()) for d in WINDOW_SEARCH_PERIOD],
+        },
+        "generated_by": "notebooks/02_data_quality.ipynb",
+    }
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(json.dumps(record, indent=2) + "\n")
 
 
 def load_broken_window(path: Path = BROKEN_WINDOW_FILE) -> tuple[pd.Timestamp, pd.Timestamp]:
-    """Read the broken window written by notebook 02 (inclusive start and end).
+    """(start, end) of the broken window, both inclusive, as written by notebook 02.
 
-    Falls back to the provisional ``trr.config.BROKEN_WINDOW`` with a warning if the
+    Falls back to the provisional ``trr.config.BROKEN_WINDOW`` (with a warning) if the
     JSON file does not exist yet.
     """
     if not Path(path).exists():
@@ -160,22 +244,35 @@ def load_broken_window(path: Path = BROKEN_WINDOW_FILE) -> tuple[pd.Timestamp, p
 def clean_sales(
     raw: pd.DataFrame,
     search_period: tuple[pd.Timestamp, pd.Timestamp] = WINDOW_SEARCH_PERIOD,
-) -> tuple[pd.DataFrame, pd.DataFrame, tuple[pd.Timestamp, pd.Timestamp]]:
-    """Run the full cleaning pipeline on the raw table.
+) -> tuple[pd.DataFrame, BrokenWindow, pd.DataFrame]:
+    """Run all steps. Returns ``(clean, window, steps)``.
 
-    Returns ``(clean, days, window)``: the cleaned rows, the per-day diagnostics
-    from ``flag_abnormal_days`` (with ``in_broken_window`` added), and the detected
-    broken window. Raw columns are returned unchanged; rows are only deduplicated.
+    ``steps`` lists the rows dropped or flagged at each step, for the summary table.
     """
-    clean = dedupe_listings(raw)
-    days = flag_abnormal_days(daily_counts(clean))
-    window = find_broken_window(days.index[days["is_abnormal"]], search_period)
-    days["in_broken_window"] = (days.index >= window[0]) & (days.index <= window[1])
+    deduped = dedupe_listings(raw)
+    window = detect_broken_window(deduped, search_period)
+    reasons = invalid_row_reasons(deduped)
+    valid = drop_invalid_rows(deduped)
+    clean = add_window_flags(add_brand_clean(valid), window)
 
-    sale_day = clean["date"].dt.normalize()
-    abnormal = set(days.index[days["is_abnormal"]])
-    clean["brand_clean"] = clean_brand(clean["brand_slug"])
-    clean["valid_price"] = clean["price_usd"].gt(0)  # NaN compares False
-    clean["in_broken_window"] = sale_day.between(window[0], window[1])
-    clean["is_isolated_abnormal_day"] = sale_day.isin(abnormal) & ~clean["in_broken_window"]
-    return clean, days, window
+    steps = pd.DataFrame(
+        [
+            ("Raw rows", "", len(raw)),
+            ("Duplicate listing_id (later occurrences)", "dropped", len(raw) - len(deduped)),
+            ("Price missing", "dropped", int(reasons["price_missing"].sum())),
+            ("Price = 0", "dropped", int(reasons["price_zero"].sum())),
+            ("Title missing", "dropped", int(reasons["title_missing"].sum())),
+            ("Any invalid price or title (union)", "dropped", len(deduped) - len(valid)),
+            ("Clean rows", "", len(clean)),
+            ("brand_clean = 'unknown'", "flagged", int(clean["brand_clean"].eq("unknown").sum())),
+            (
+                "brand_clean = 'unbranded'",
+                "flagged",
+                int(clean["brand_clean"].eq("unbranded").sum()),
+            ),
+            ("in_broken_window", "flagged", int(clean["in_broken_window"].sum())),
+            ("is_isolated_abnormal_day", "flagged", int(clean["is_isolated_abnormal_day"].sum())),
+        ],
+        columns=["step", "action", "rows"],
+    )
+    return clean, window, steps
