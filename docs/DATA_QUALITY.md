@@ -4,7 +4,7 @@ How the raw crawl table becomes `data/interim/sales_clean.parquet`, what was fou
 
 ## tl;dr
 
-- **3,235,839 raw rows → 3,200,253 clean rows (98.90%).** The rows dropped are 35,077 duplicate crawls of already-sold listings and 509 rows with a missing or zero price. All 101 missing titles are among the rows with a missing price.
+- **3,235,839 raw rows → 3,200,268 clean rows (98.90%).** First 513 rows with a missing or zero price are dropped; all 105 missing titles are among the rows with a missing price. Then 35,058 duplicate crawls of already-sold listings are dropped.
 - **Broken window: 18 Feb – 3 Apr 2026** (45 days). It has 15 missing days, 6 short days and 3 catch-up spikes. Its 169,294 rows are flagged: exclude them from volume and days-on-market metrics, keep them for pricing.
 - **`date` is the crawl date, not the sale date.** A further 34 abnormal days outside the window (145,418 rows) are crawl-timing artefacts:
   - 5 of the 10 spikes are offset by low days next to them;
@@ -18,14 +18,14 @@ How the raw crawl table becomes `data/interim/sales_clean.parquet`, what was fou
 
 ## Cleaning logic
 
-Steps run in this order inside [`clean_sales`](../src/trr/cleaning.py#L244).
+Steps run in this order inside [`clean_sales`](../src/trr/cleaning.py#L246).
 
 | # | Step | What it does | Why | Rows |
 |---|---|---|---|---|
-| 1 | Dedupe on `listing_id` | Keeps the first (earliest-dated) occurrence of each listing | A listing sells once. 34,956 IDs appear more than once, 28,798 of them on both 2 and 6 Mar 2026: re-crawls, not resales. Same rule as Track B | 35,077 dropped |
-| 2 | Detect broken window | Applies the rule below to deduplicated daily counts | Crawl outages and catch-up spikes put rows on the wrong dates | 45 days in the window; 34 isolated days |
-| 3 | Drop invalid rows | Drops missing or zero `price_usd` and missing `title` | No usable price or item description | 509 dropped (101 missing price, 408 zero price; the 101 missing titles overlap the missing prices) |
-| 4 | `brand_clean` | `brand_slug` stripped and lowercased; `GENERIC_BRAND_SLUGS` (ring, earrings, necklace, …) → `unbranded`; missing → `unknown`. `brand_slug` itself is unchanged | Generic jewelry words are not brands. Same rule as Track B, so both tracks group brands identically | 209,849 `unknown`, 41,856 `unbranded` |
+| 1 | Drop invalid rows | Drops missing or zero `price_usd` and missing `title` | No usable price or item description. Done before dedupe so a listing whose first record has no price keeps its later valid record (same order as Track B) | 513 dropped (105 missing price, 408 zero price; the 105 missing titles overlap the missing prices) |
+| 2 | Dedupe on `listing_id` | Keeps the first (earliest-dated) occurrence of each listing | A listing sells once. 34,956 IDs appear more than once in the raw data, 28,798 of them on both 2 and 6 Mar 2026: re-crawls, not resales. 2,171 of these IDs (6.2%) have different prices across their records; we keep the earliest record's price. Same rule as Track B | 35,058 dropped |
+| 3 | Detect broken window | Applies the rule below to deduplicated daily counts | Crawl outages and catch-up spikes put rows on the wrong dates | 45 days in the window; 34 isolated days |
+| 4 | `brand_clean` | `brand_slug` stripped and lowercased; `GENERIC_BRAND_SLUGS` (ring, earrings, necklace, …) → `unbranded`; missing → `unknown`. `brand_slug` itself is unchanged | Generic jewelry words are not brands. Same rule as Track B, so both tracks group brands identically | 209,857 `unknown`, 41,857 `unbranded` |
 | 5 | Flag columns | `in_broken_window`: date inside the window. `is_isolated_abnormal_day`: date is an abnormal day outside it | Lets each downstream use decide what to exclude | 169,294 and 145,418 flagged |
 
 **Broken-window rule** (PROPOSAL §2):
@@ -33,14 +33,14 @@ Steps run in this order inside [`clean_sales`](../src/trr/cleaning.py#L244).
 - **The window:** within Feb–Apr 2026, it runs from the first to the last abnormal day, merging abnormal days fewer than 7 days apart. A cluster that crosses the edge of Feb–Apr is kept whole.
 - **Isolated days:** abnormal days outside the window.
 
-The parameters are constants at the top of [`cleaning.py`](../src/trr/cleaning.py#L44-L51).
+The parameters are constants at the top of [`cleaning.py`](../src/trr/cleaning.py#L46-L53).
 
 **Outputs**
 
 | File | Contents |
 |---|---|
-| `data/interim/sales_clean.parquet` | 3,200,253 rows × 14 columns: the 11 raw columns with original names and dtypes, plus `brand_clean`, `in_broken_window`, `is_isolated_abnormal_day` |
-| `data/interim/broken_window.json` | Window start and end, the 34 isolated days, the rule parameters. Read it with [`load_broken_window()`](../src/trr/cleaning.py#L224). If the file is missing, that function falls back to the provisional `BROKEN_WINDOW` in `config.py` |
+| `data/interim/sales_clean.parquet` | 3,200,268 rows × 14 columns: the 11 raw columns with original names and dtypes, plus `brand_clean`, `in_broken_window`, `is_isolated_abnormal_day` |
+| `data/interim/broken_window.json` | Window start and end, the 34 isolated days, the rule parameters. Read it with [`load_broken_window()`](../src/trr/cleaning.py#L226). If the file is missing, that function falls back to `BROKEN_WINDOW` in `config.py`, which holds the same dates |
 | `reports/02_data_quality_summary.csv` | The summary table below |
 
 `data/` is not in git, so run notebook 02 once to create the two `data/interim` files.
@@ -57,14 +57,14 @@ The parameters are constants at the top of [`cleaning.py`](../src/trr/cleaning.p
 
 | What | Where |
 |---|---|
-| Dedupe | [`dedupe_listings`](../src/trr/cleaning.py#L59) |
-| Invalid rows | [`invalid_row_reasons`](../src/trr/cleaning.py#L72), [`drop_invalid_rows`](../src/trr/cleaning.py#L84) |
-| Brand | [`clean_brand`](../src/trr/cleaning.py#L90), [`add_brand_clean`](../src/trr/cleaning.py#L97) |
-| Daily counts and abnormal days | [`daily_counts`](../src/trr/cleaning.py#L105), [`surrounding_median`](../src/trr/cleaning.py#L112), [`flag_abnormal_days`](../src/trr/cleaning.py#L131) |
-| Broken window | [`window_span`](../src/trr/cleaning.py#L146), [`BrokenWindow`](../src/trr/cleaning.py#L169), [`detect_broken_window`](../src/trr/cleaning.py#L181) |
-| Flags | [`add_window_flags`](../src/trr/cleaning.py#L193) |
-| Window JSON | [`save_broken_window`](../src/trr/cleaning.py#L205), [`load_broken_window`](../src/trr/cleaning.py#L224) |
-| Full pipeline | [`clean_sales`](../src/trr/cleaning.py#L244) |
+| Dedupe | [`dedupe_listings`](../src/trr/cleaning.py#L61) |
+| Invalid rows | [`invalid_row_reasons`](../src/trr/cleaning.py#L74), [`drop_invalid_rows`](../src/trr/cleaning.py#L86) |
+| Brand | [`clean_brand`](../src/trr/cleaning.py#L92), [`add_brand_clean`](../src/trr/cleaning.py#L99) |
+| Daily counts and abnormal days | [`daily_counts`](../src/trr/cleaning.py#L107), [`surrounding_median`](../src/trr/cleaning.py#L114), [`flag_abnormal_days`](../src/trr/cleaning.py#L133) |
+| Broken window | [`window_span`](../src/trr/cleaning.py#L148), [`BrokenWindow`](../src/trr/cleaning.py#L171), [`detect_broken_window`](../src/trr/cleaning.py#L183) |
+| Flags | [`add_window_flags`](../src/trr/cleaning.py#L195) |
+| Window JSON | [`save_broken_window`](../src/trr/cleaning.py#L207), [`load_broken_window`](../src/trr/cleaning.py#L226) |
+| Full pipeline | [`clean_sales`](../src/trr/cleaning.py#L246) |
 | Tests (synthetic data, plus one end-to-end test that runs only when `data/raw/` is present) | [`tests/test_cleaning.py`](../tests/test_cleaning.py) |
 | Analysis and outputs | [`notebooks/02_data_quality.ipynb`](../notebooks/02_data_quality.ipynb) |
 
@@ -86,14 +86,14 @@ You can also open the notebook and choose Restart & Run All. It writes `data/int
 | Step | Action | Rows | Share of raw |
 |---|---|---:|---:|
 | Raw rows | | 3,235,839 | 100.00% |
-| Duplicate `listing_id` (later occurrences) | dropped | 35,077 | 1.08% |
-| Price missing | dropped | 101 | 0.00% |
+| Price missing | dropped | 105 | 0.00% |
 | Price = 0 | dropped | 408 | 0.01% |
-| Title missing | dropped | 101 | 0.00% |
-| Any invalid price or title (union) | dropped | 509 | 0.02% |
-| **Clean rows** | | **3,200,253** | **98.90%** |
-| `brand_clean = 'unknown'` | flagged | 209,849 | 6.49% |
-| `brand_clean = 'unbranded'` | flagged | 41,856 | 1.29% |
+| Title missing | dropped | 105 | 0.00% |
+| Any invalid price or title (union) | dropped | 513 | 0.02% |
+| Duplicate `listing_id` (later occurrences) | dropped | 35,058 | 1.08% |
+| **Clean rows** | | **3,200,268** | **98.90%** |
+| `brand_clean = 'unknown'` | flagged | 209,857 | 6.49% |
+| `brand_clean = 'unbranded'` | flagged | 41,857 | 1.29% |
 | `in_broken_window` | flagged | 169,294 | 5.23% |
 | `is_isolated_abnormal_day` | flagged | 145,418 | 4.49% |
 
@@ -113,7 +113,7 @@ The missing days are 21–23 and 25–26 Feb, 18–24 and 26–27 Mar, and 3 Apr
 |---|---:|---:|---:|
 | 2 Mar 2026 | 33,429 | 9.53 | 0.81 |
 | 6 Mar 2026 | 7,343 | 2.01 | 0.74 |
-| 25 Mar 2026 | 31,037 | 7.40 | 0.80 |
+| 25 Mar 2026 | 31,036 | 7.40 | 0.80 |
 
 The last column compares each spike's rows above its surrounding median with the shortfall on the days back to the previous spike. 0.74–0.81 means each spike makes up most of the rows missing just before it: a catch-up crawl. Most of 6 Mar's raw rows were second crawls: 28,798 listings appear on both 2 and 6 Mar, and dedupe keeps only the 2 Mar row.
 
@@ -156,7 +156,7 @@ Mean rows per weekday, with an average day = 100:
 |---|---:|---:|---:|---:|---:|---:|---:|
 | All observed days | 123 | 98 | 95 | 92 | 90 | 102 | 99 |
 | Excluding broken window | 118 | 101 | 92 | 93 | 91 | 104 | 102 |
-| Excluding all abnormal days | 113 | 100 | 93 | 93 | 95 | 106 | 101 |
+| Excluding all abnormal days | 113 | 100 | 93 | 93 | 94 | 106 | 101 |
 
 6 of the 10 isolated spikes fall on a Monday or Tuesday. Removing artefacts cuts Monday's excess from 23% to 13%, and what remains may be a real weekly rhythm. Over 77 complete weeks outside the window (weeks with a missing day left out), weekly totals vary 13% (coefficient of variation) against 27% for normal single days.
 
@@ -164,7 +164,7 @@ Mean rows per weekday, with an average day = 100:
 
 | Issue | Detail | Owner |
 |---|---|---|
-| Missing brands | 28.5% of jewelry rows (155,147) have `brand_clean = 'unknown'`, against 2.1% for women's handbags and shoes. Brands could be recovered from titles or `listing_slug` | Track A (notebook 03) |
+| Missing brands | 28.5% of jewelry rows (155,150) have `brand_clean = 'unknown'`, against 2.1% for women's handbags and shoes. Brands could be recovered from titles or `listing_slug` | Track A (notebook 03) |
 | "Complete weeks only from July 2025" (course brief) | Outside the window only 3 days are missing (23 Apr 2025, 6 Aug 2025, 7 Jul 2026), and only one of them is before July 2025. Missing days don't explain the cut-off, though the isolated abnormal days cluster in Feb–Aug 2025 (27 of 34) | Ask the professor |
 | DOM and crawl dates | Days on market = `date − est_list_date`, so a sale date that is really a crawl date biases DOM: by up to weeks inside the window, by a few days on shifted days, and upward on the two backfill days | Track A (notebook 06) |
 

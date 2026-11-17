@@ -7,10 +7,12 @@ unchanged.
 
 Steps, in the order ``clean_sales`` applies them:
 
-1. ``dedupe_listings``: keep the first (earliest-dated) occurrence of each listing_id.
-2. ``detect_broken_window``: find the Feb-Apr 2026 crawl outage on the deduplicated
+1. ``drop_invalid_rows``: drop rows with a missing or zero price, or a missing title.
+2. ``dedupe_listings``: keep the first (earliest-dated) occurrence of each listing_id.
+   Dropping invalid rows first means a listing whose first record has no price keeps
+   its later valid record (same order as Track B's loader).
+3. ``detect_broken_window``: find the Feb-Apr 2026 crawl outage on the deduplicated
    daily counts (rule below), plus the isolated abnormal days outside it.
-3. ``drop_invalid_rows``: drop rows with a missing or zero price, or a missing title.
 4. ``add_brand_clean``: ``brand_clean`` from ``brand_slug`` (Track B's rule).
 5. ``add_window_flags``: ``in_broken_window`` and ``is_isolated_abnormal_day``.
 
@@ -22,8 +24,8 @@ day, merging abnormal days fewer than 7 days apart; a cluster that crosses the e
 of Feb-Apr is kept whole. Abnormal days outside the window are "isolated".
 
 The detected window is written to ``data/interim/broken_window.json``.
-``trr.config`` is shared with other tracks and is not edited here;
-``load_broken_window`` falls back to ``trr.config.BROKEN_WINDOW`` when the JSON is absent.
+``trr.config.BROKEN_WINDOW`` holds the same dates, and ``load_broken_window`` falls back
+to it when the JSON is absent.
 """
 
 from __future__ import annotations
@@ -249,20 +251,20 @@ def clean_sales(
 
     ``steps`` lists the rows dropped or flagged at each step, for the summary table.
     """
-    deduped = dedupe_listings(raw)
+    reasons = invalid_row_reasons(raw)
+    valid = drop_invalid_rows(raw)
+    deduped = dedupe_listings(valid)
     window = detect_broken_window(deduped, search_period)
-    reasons = invalid_row_reasons(deduped)
-    valid = drop_invalid_rows(deduped)
-    clean = add_window_flags(add_brand_clean(valid), window)
+    clean = add_window_flags(add_brand_clean(deduped), window)
 
     steps = pd.DataFrame(
         [
             ("Raw rows", "", len(raw)),
-            ("Duplicate listing_id (later occurrences)", "dropped", len(raw) - len(deduped)),
             ("Price missing", "dropped", int(reasons["price_missing"].sum())),
             ("Price = 0", "dropped", int(reasons["price_zero"].sum())),
             ("Title missing", "dropped", int(reasons["title_missing"].sum())),
-            ("Any invalid price or title (union)", "dropped", len(deduped) - len(valid)),
+            ("Any invalid price or title (union)", "dropped", len(raw) - len(valid)),
+            ("Duplicate listing_id (later occurrences)", "dropped", len(valid) - len(deduped)),
             ("Clean rows", "", len(clean)),
             ("brand_clean = 'unknown'", "flagged", int(clean["brand_clean"].eq("unknown").sum())),
             (

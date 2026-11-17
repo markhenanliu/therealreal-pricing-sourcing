@@ -178,6 +178,25 @@ def test_clean_sales_keeps_raw_columns_and_dtypes():
     assert rows["Duplicate listing_id (later occurrences)"] == 1
 
 
+def test_clean_sales_drops_invalid_rows_before_dedupe():
+    # Listing "1" is first seen without a price; its later valid record must survive.
+    raw = _daily_table({"2026-02-01": 0}, n_days=60)  # one missing day so a window exists
+    extra = _raw(
+        [
+            ("2026-01-10", "1", "chanel", np.nan),
+            ("2026-01-12", "1", "chanel", 900.0),
+        ]
+    )
+    raw = pd.concat([raw, extra], ignore_index=True)
+    clean, _, steps = clean_sales(raw, (D("2026-01-01"), D("2026-03-01")))
+    kept = clean.loc[clean["listing_id"] == "1"]
+    assert len(kept) == 1
+    assert kept["date"].iloc[0] == D("2026-01-12") and kept["price_usd"].iloc[0] == 900.0
+    rows = steps.set_index("step")["rows"]
+    assert rows["Price missing"] == 1
+    assert rows["Duplicate listing_id (later occurrences)"] == 0
+
+
 # --------------------------------------------------------------------------- JSON
 
 
@@ -209,3 +228,5 @@ def test_clean_sales_on_raw_data():
     assert (clean["price_usd"] > 0).all() and clean["title"].notna().all()
     assert all(clean[c].dtype == raw[c].dtype for c in raw.columns)
     assert PERIOD[0] <= window.start <= window.end <= D("2026-05-31")
+    # config.BROKEN_WINDOW (the fallback when the JSON is missing) matches the detected window
+    assert (window.start, window.end) == BROKEN_WINDOW

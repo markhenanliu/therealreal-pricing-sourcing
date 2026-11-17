@@ -12,8 +12,8 @@ PROCESSED_DIR = DATA_DIR / "processed"
 FIGURES_DIR = ROOT / "reports" / "figures"
 
 # Feb-Apr 2026: missing days plus crawl-backfill spikes (see docs/PROPOSAL.md, section 2).
-# PROVISIONAL: notebooks/02_data_quality.ipynb applies the broken-window rule and updates this.
-BROKEN_WINDOW = (pd.Timestamp("2026-02-18"), pd.Timestamp("2026-04-04"))
+# Inclusive start and end, as detected by notebooks/02_data_quality.ipynb (trr.cleaning).
+BROKEN_WINDOW = (pd.Timestamp("2026-02-18"), pd.Timestamp("2026-04-03"))
 
 # Words that appear in brand_slug for unbranded jewelry; not real brands.
 GENERIC_BRAND_SLUGS = frozenset(

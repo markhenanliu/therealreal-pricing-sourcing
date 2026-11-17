@@ -7,6 +7,8 @@ data/processed/*
 *.csv
 *.pkl
 *.feather
+# Small summary tables written by notebooks are kept in git.
+!reports/*.csv
 
 # --- Course materials (copyrighted; share via the course site, not git) ---
 *.pdf
