@@ -4,15 +4,15 @@ Numbered so they run in order. Each notebook reads from `data/` and writes its o
 
 | # | Notebook | Step | Track | Reads | Writes |
 |---|---|---|---|---|---|
-| 01 | `01_exploration.ipynb` | 1. Exploration | All | raw | figures |
-| 02 | `02_data_quality.ipynb` | 2. Data quality | All | raw | `interim/sales_clean.parquet` |
-| 03 | `03_title_features.ipynb` | 3–4 | A | interim | `processed/title_features.parquet` |
-| 04 | `04_hedonic_model.ipynb` | 3–4a, prediction fit | B | interim, 03 | `processed/hedonic_predictions.parquet`, metrics |
-| 05 | `05_price_indices.ipynb` | 3–4a, index fit | B | interim, 03 | `processed/brand_price_index.parquet` |
-| 06 | `06_markdowns.ipynb` | 1 / 5 | A | interim | `processed/markdowns.parquet` |
-| 07 | `07_sell_speed.ipynb` | 3–4c, DOM + classifier | C | interim, 03, 04 | `processed/sell_speed.parquet`, metrics |
-| 08 | `08_forecast.ipynb` | 3–4b | C | interim | `processed/forecast.parquet`, metrics |
-| 09 | `09_sourcing_scorecard.ipynb` | 3–4d, 5 | A leads, all | processed | `processed/scorecard.parquet`, figures |
+| 01 | `01_exploration.ipynb` | 1. Exploration | C | raw | figures |
+| 02 | `02_data_quality.ipynb` | 2. Data quality | C | raw | `interim/sales_clean.parquet` |
+| 03 | `03_title_features.ipynb` | 3–4a, title features | A | interim | `processed/title_features.parquet` |
+| 04 | `04_hedonic_model.ipynb` | 3–4b, prediction fit | B | interim, 03 | `processed/hedonic_predictions.parquet`, metrics |
+| 05 | `05_price_indices.ipynb` | 3–4b, index fit | B | interim, 03 | `processed/brand_price_index.parquet` |
+| 06 | `06_sell_metrics.ipynb` | 1 / 3–4c, DOM + markdowns | A | interim | `processed/sell_metrics.parquet` |
+| 07 | `07_sourcing_scorecard.ipynb` | 3–4c, 5 | C | 05, 06 | `processed/scorecard.parquet`, figures |
+
+Track and step numbers follow [`docs/PROPOSAL.md`](../docs/PROPOSAL.md) §3 and §6.
 
 ## Conventions
 
