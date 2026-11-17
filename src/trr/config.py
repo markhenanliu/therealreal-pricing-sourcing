@@ -1,12 +1,13 @@
 """Project paths and shared constants. Import these instead of hard-coding paths."""
 
+import os
 from pathlib import Path
 
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data"
-RAW_DIR = DATA_DIR / "raw"
+RAW_DIR = Path(os.environ.get("TRR_RAW_DIR", DATA_DIR / "raw"))
 INTERIM_DIR = DATA_DIR / "interim"
 PROCESSED_DIR = DATA_DIR / "processed"
 FIGURES_DIR = ROOT / "reports" / "figures"

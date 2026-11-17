@@ -39,6 +39,22 @@ python -c "from trr.io import load_raw; print(load_raw().shape)"   # (3235839, 1
 pytest
 ```
 
+### Pricing and brand indices (notebooks 04–05)
+
+These notebooks now run from the raw files when the cleaned table and title-feature
+table are not available yet. They use the same deterministic one-in-eight listing
+sample, keep the first positive-price observation per listing, and save model
+outputs under ignored `data/processed/`. To use parquet files outside this repo,
+set `TRR_RAW_DIR` to their directory before launching Jupyter. Run notebook 04
+before 05 for the project narrative, though 05 can execute independently.
+
+Notebook 04 compares a TF-IDF/title, brand, category, and time-trend Ridge model
+with a brand × category median on a July–October 2026 holdout. Notebook 05 fits
+separate within-brand month-effect models and indexes March 2025 to 100. Charts
+are exported to `reports/figures/`. Both analyze *sold* listings only; the
+index controls observed listing text and categories, not condition or selection
+into sales.
+
 ## Repository layout
 
 ```

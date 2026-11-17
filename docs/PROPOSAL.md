@@ -158,3 +158,4 @@ Three parallel tracks after shared cleaning, roughly equal in load. Owners to be
 | 15 Nov 2026 | Sell-speed classifier (sold within 30 days) promoted from optional to core, so the scorecard rests on validated models; sale price and markdown flag excluded as leakage |
 | 15 Nov 2026 | Tracks rebalanced: markdowns moved from C to A; A leads the scorecard; notebooks renumbered 01–09 |
 | 15 Nov 2026 | Broken-window boundaries defined by a rule (missing or < 50% / > 200% of the rolling 28-day median), applied in notebook 02 |
+| 17 Nov 2026 | Track B first runnable implementation: notebook 04 uses a deterministic 1-in-8 listing sample, TF-IDF plus brand/category and linear time-trend Ridge, tested against brand × category medians on the future holdout; notebook 05 fits separate regularized month-effect models for four brands. Both fall back to raw parquet while shared cleaning/title-feature notebooks are pending. Results remain estimates for sold listings only. |
