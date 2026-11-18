@@ -22,7 +22,9 @@ One row per sold listing, as estimated by Grips Intelligence from crawls of ther
 |---|---|---|
 | `is_duplicate` | Later occurrence of a `listing_id` already seen | 02 |
 | `in_broken_window` | Date falls in the broken window set by the rule in PROPOSAL §2 (provisionally 18 Feb – 4 Apr 2026) | 02 |
-| `brand_clean` | `brand_slug` with generic words mapped to `unbranded` and missing brands recovered from title or slug | 02 / 03 |
+| `brand_clean` | 02: `brand_slug` lowercased; generic words (ring, earrings, …) → `unbranded`; missing → `unknown`. 03: missing brands recovered from the start of `listing_slug` (`trr.features.recover_brand`); jewelry with no brand anywhere → `unbranded` | 02 / 03 |
+| `brand_source` | Where `brand_clean` came from: `slug_field` (original brand), `slug_prefix` (recovered from the URL slug), `unbranded` (jewelry, no brand found), `unknown` (handbag or shoe, no brand found) | 03 |
+| `brand_family` | Parent brand: sub-lines, collaborations and parsing variants rolled up to the shortest leading slug part with ≥ 1,000 sales (`prada-sport` → `prada`, `gucci-x-adidas` → `gucci`). Use for brand-level indices and the scorecard. Limits: collaborations go to the first-named brand (`new-balance-x-miu-miu` → `new-balance`); `yves-saint-laurent` and `saint-laurent` stay separate | 03 |
 | `markdown_flag` | `price_usd` has cents of .25, .50 or .75 | 06 |
 | `est_list_date` | Earliest date on which the running maximum of daily `listing_id`s passes this ID; missing for IDs older than the data | 06 |
 | `dom` | **DOM (days on market)** = `date − est_list_date`; used only for items listed Aug 2025 – May 2026 (see PROPOSAL §4) | 06 |
