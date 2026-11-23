@@ -24,36 +24,36 @@ Source: Grips Intelligence web-crawl estimates of TRR sold listings. Three parqu
 
 | Fact | Value |
 |---|---|
-| Rows / unique listings | 3,235,839 / 3,200,762 |
+| Rows / unique listings | 3,235,839 raw / 3,200,762 unique `listing_id`s; 3,200,268 after cleaning (notebook 02) |
 | Categories | Women's shoes 52%, handbags 31%, jewelry 17% |
-| Brands (`brand_slug`) | 7,342 values; top 20 brands = 46% of sales |
-| Price | median $230, mean $587, max $375,000 |
+| Brands (`brand_slug`) | 7,342 values (7,327 named brands in `brand_clean`); top 20 brands = 46% of sales |
+| Price | median $230, mean $586, max $375,000 (clean data) |
 | `units` | always 1 → a transaction log, not a sales panel |
 
-### Signals from exploratory checks (to be confirmed in notebook 01)
+### Signals from exploratory checks (recomputed in notebook 01 on the clean data, 17 Nov 2026)
 
-- **Listing date can be recovered.** `listing_id` is assigned in time order, so it tells us roughly when an item was listed. That gives an estimated **DOM (days on market**, listing → sale) for ~89% of sales. Median ≈ 49 days (handbags 38, shoes 54). Coach and Longchamp bags ≈ 26 days; Hermès and Chanel 52–57.
-- **Markdowns can be spotted.** ~28% of prices end in .25 / .50 / .75 (e.g. $232.50 = 75% of $310), the footprint of a percentage discount on a round list price. Share jumps from 18% (sold within 30 days) to 39% (after 30 days), and rose from 21% (mid-2025) to 38% (Aug 2026).
-- **Chanel case at scale.** Median Classic Medium Double Flap rose from ~$5,035 (Feb 2025) to ~$5,900–6,070 (late 2026), roughly +15–20%.
-- **Supply is shifting.** Aug–mid-Oct, **YoY (year-over-year)**: Coach +48%, Hermès +16%, Celine +12%, Fendi −18%, Louboutin −12%; handbags −5%, shoes +3%.
+- **Listing date can be recovered.** `listing_id` is assigned in time order, so it tells us roughly when an item was listed. That gives an estimated **DOM (days on market**, listing → sale) for 89% of sales. For items listed Aug 2025 – May 2026 the median is 50 days (handbags 41, shoes 53). Longchamp and Coach bags 33 and 36 days; Chanel and Hermès 53 and 60.
+- **Markdowns can be spotted.** ~28% of prices end in .25 / .50 / .75 (e.g. $232.50 = 75% of $310), the footprint of a percentage discount on a round list price. Share jumps from 20% (sold within 30 days) to 37% (after 30 days). For handbags it rose from 21.2% (Jul 2025) to 42.0% (Aug 2026); for shoes from 22.6% to 37.8%.
+- **Chanel case at scale.** Median Classic Medium Double Flap rose from $5,035 (Feb 2025) to $5,540 over the last 3 months (+10%; Oct 2026 is a partial month). A plain median mixes price and mix changes; the hedonic index separates them.
+- **Supply is shifting.** 1 Aug – 17 Oct, **YoY (year-over-year)**: Coach +50%, Hermès +18%, Celine +13%, Fendi −17%, Louboutin −11%; handbags −4%, shoes +5%, jewelry +4%.
 
-### Known data-quality issues (handled in notebook 02)
+### Known data-quality issues (handled in notebook 02; details in [`DATA_QUALITY.md`](DATA_QUALITY.md))
 
 | Issue | Size | Planned treatment |
 |---|---|---|
-| Duplicate `listing_id` | 34,956 listings appear twice (~35k extra rows), almost all from 2 and 6 Mar 2026 | Keep first occurrence |
-| Broken window Feb–Apr 2026 | 18 missing days (mostly 21–26 Feb, 18–27 Mar); spike days of 31–36k rows vs ~5k normal (2, 6, 25 Mar) | Flag `in_broken_window` by rule (below); exclude from volume and DOM metrics; keep for pricing after dedupe |
-| Course brief says "complete weeks only from July 2025" | Our check: days before July 2025 are complete except 23 Apr 2025 | **Ask the professor** what was meant |
-| Monday volume ≈ 25% above other days | Crawl timing artefact | Analyse volume weekly, not daily |
+| Duplicate `listing_id` | 34,956 listings appear more than once, 28,798 of them on both 2 and 6 Mar 2026; 2,171 have different prices across records | Drop invalid rows first, then keep the earliest occurrence: 35,058 rows dropped |
+| Broken window Feb–Apr 2026 | **18 Feb – 3 Apr 2026**: 15 missing days, 6 short days, 3 spikes (2 Mar 33,429 rows, 25 Mar 31,036, 6 Mar 7,343 after dedupe, against a surrounding median of about 3.5–4.2k); 169,294 rows | Flag `in_broken_window`; exclude from volume and DOM metrics; keep for pricing |
+| Course brief says "complete weeks only from July 2025" | Days before July 2025 are complete except 23 Apr 2025, but 27 of the 34 isolated abnormal days (crawl dips and spikes) fall in Feb–Aug 2025 | **Ask the professor** what was meant |
+| Monday volume above other days | 23% above an average day on raw daily counts, 13% once abnormal days are removed; 34 isolated abnormal days outside the window (`is_isolated_abnormal_day`) | Analyse volume weekly or monthly, not daily |
 | Generic words in `brand_slug` | "ring" 12.6k, "earrings" 12.6k, "necklace" 9.4k, also "bracelet", "pendant" | Map to `unbranded`; recover brand from title where possible |
-| Missing brand | 6.6% of rows, mostly jewelry | Recover from title (e.g. "Chanel Vintage 1984… Necklace") |
-| Price = 0 | 408 rows | Drop from pricing |
+| Missing brand | 6.6% of rows; 28.5% of jewelry vs 2.1% of women's items | `brand_clean = unknown` (Track B's rule); recover from title in notebook 03 (e.g. "Chanel Vintage 1984… Necklace") |
+| Price = 0 or missing; title missing | 408 zero, 105 missing price (the same 105 rows lack a title); 513 rows | Dropped before dedupe |
 | Very high prices | 299 items > $50k (croc Birkins, diamonds) | Real luxury tail: keep, model log price, check influence |
 | Titles lack condition grade and shoe size | — | Limitation; condition is an external-data ask |
 
-**Broken-window rule.** A day is abnormal if it is missing, or if its deduplicated row count is below 50% or above 200% of the rolling 28-day median. The window runs from the first to the last abnormal day in Feb–Apr 2026, merging abnormal days fewer than 7 days apart. Notebook 02 applies the rule, updates `BROKEN_WINDOW` in `src/trr/config.py` (provisionally 18 Feb – 4 Apr 2026), and plots daily volume with the window shaded.
+**Broken-window rule.** A day is abnormal if it is missing, or if its deduplicated row count is below 50% or above 200% of the median of the 28 surrounding days (14 before and 14 after, excluding the day itself and missing days). The window runs from the first to the last abnormal day in Feb–Apr 2026, merging abnormal days fewer than 7 days apart. Notebook 02 applies the rule: the window is **18 Feb – 3 Apr 2026** (inclusive), stored in `data/interim/broken_window.json` and in `BROKEN_WINDOW` in `src/trr/config.py`.
 
-**Keeping numbers current.** The figures above come from quick checks on raw data. Notebook 01 recomputes them on the deduplicated data, and its owner updates this section.
+**Keeping numbers current.** The figures above were recomputed on the clean data by notebooks 01 and 02 (17 Nov 2026). Rerun them and update this section if the cleaning changes.
 
 ---
 
@@ -151,7 +151,7 @@ Month dummies can't be estimated for months the model hasn't seen, so one model 
 ## 7. Open questions
 
 - [ ] What did the professor mean by "complete weeks only from July 2025"?
-- [ ] Is `date` the sale date or the crawl date? (Backfill spikes suggest crawl date on some days.)
+- [x] Is `date` the sale date or the crawl date? **The crawl date:** the day the crawler recorded the item as sold. On normal days it is close to the sale date. On abnormal days rows are shifted by a few days, or sales from weeks earlier are backfilled onto one day. Daily counts are unreliable there; weekly totals are usable and monthly totals nearly exact. Evidence in [`DATA_QUALITY.md`](DATA_QUALITY.md).
 - [ ] Does Session 3 or 4 teach a method the professor clearly expects (e.g. a forecasting method)? If so, revisit the parked list.
 - [x] Track owners: A Mark, B Sara, C Cynthia.
 
@@ -165,3 +165,7 @@ Month dummies can't be estimated for months the model hasn't seen, so one model 
 | 15 Nov 2026 | Pricing model split into a prediction fit (time trend, holdout-scored) and an index fit (month dummies, all data) |
 | 15 Nov 2026 | Broken-window boundaries defined by a rule, applied in notebook 02 |
 | 17 Nov 2026 | **v2 (lean):** sell-speed classifier and volume forecast parked; DOM and markdowns kept as descriptive metrics; scorecard shown as a 2×2; one track owns the deck and steps 6–8; notebooks renumbered 01–07 |
+| 17 Nov 2026 | Cleaning order: drop missing/zero price and missing title first, then keep the earliest occurrence of each `listing_id` (same as Track B). 3,200,268 clean rows |
+| 17 Nov 2026 | Broken window fixed at 18 Feb – 3 Apr 2026. Reference level is the median of the 28 surrounding days (day itself and missing days excluded); clusters touching Feb–Apr are kept whole. Stored in `data/interim/broken_window.json` and `config.BROKEN_WINDOW` |
+| 17 Nov 2026 | `date` treated as the crawl date: volume analysed weekly or monthly, never daily; 34 isolated abnormal days flagged (`is_isolated_abnormal_day`), not dropped |
+| 17 Nov 2026 | `brand_clean` uses Track B's rule (generic words → `unbranded`, missing → `unknown`); brand recovery from titles left to Track A (notebook 03) |

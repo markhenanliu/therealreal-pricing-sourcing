@@ -1,0 +1,12 @@
+step,action,rows,share_of_raw
+Raw rows,,3235839,1.000000
+Price missing,dropped,105,0.000032
+Price = 0,dropped,408,0.000126
+Title missing,dropped,105,0.000032
+Any invalid price or title (union),dropped,513,0.000159
+Duplicate listing_id (later occurrences),dropped,35058,0.010834
+Clean rows,,3200268,0.989007
+brand_clean = 'unknown',flagged,209857,0.064854
+brand_clean = 'unbranded',flagged,41857,0.012935
+in_broken_window,flagged,169294,0.052318
+is_isolated_abnormal_day,flagged,145418,0.044940
