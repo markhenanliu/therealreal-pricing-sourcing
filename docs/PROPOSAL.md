@@ -1,6 +1,6 @@
 # Project Proposal: Pricing & Sourcing for The RealReal
 
-**Course:** Retail Analytics (UCLA Anderson, Fall 2026) · **Team:** Mark Liu, Rou Sun, Cynthia · **Due:** Tue 1 Dec 2026, 1:00 pm (slides + code submitted before class)
+**Course:** Retail Analytics (UCLA Anderson, Fall 2026) · **Team:** Mark Liu, Sara Sun, Cynthia · **Due:** Tue 1 Dec 2026, 1:00 pm (slides + code submitted before class)
 **Status:** v2 (lean scope), 17 Nov 2026. Living document: record changes in the decision log at the bottom. The earlier, broader v1 is in git history (commit `1e94094`).
 
 > **What changed from v1:** one storyline, two deliverables. We keep the **hedonic pricing model** (with brand price indices) and a **descriptive sourcing scorecard**. We cut the sell-speed classifier and the volume forecast; sell speed and markdowns become simple descriptive metrics. This frees one teammate to own the presentation (30 of 100 points) and the managerial sections.
@@ -124,9 +124,9 @@ Month dummies can't be estimated for months the model hasn't seen, so one model 
 
 | Track | Scope | Notebooks | Owner |
 |---|---|---|---|
-| **A. Features & sell metrics** | Brand cleaning, title features, DOM and markdown metrics | `03_title_features`, `06_sell_metrics` | TBD |
-| **B. Pricing** | Prediction fit, index fit, brand indices, title-attribute effects | `04_hedonic_model`, `05_price_indices` | TBD |
-| **C. Story & deck** | Leads exploration and data quality; scorecard; steps 6–8; owns the deck and rehearsal | `01_exploration`, `02_data_quality`, `07_sourcing_scorecard` | TBD |
+| **A. Features & sell metrics** | Brand cleaning, title features, DOM and markdown metrics | `03_title_features`, `06_sell_metrics` | Mark |
+| **B. Pricing** | Prediction fit, index fit, brand indices, title-attribute effects | `04_hedonic_model`, `05_price_indices` | Sara |
+| **C. Story & deck** | Leads exploration and data quality; scorecard; steps 6–8; owns the deck and rehearsal | `01_exploration`, `02_data_quality`, `07_sourcing_scorecard` | Cynthia |
 
 **Dependencies:** everything needs the clean data from 02 (C, by 19 Nov). Track B needs title features from 03 (A, first version by 20 Nov). The scorecard needs the index fit (B) and sell metrics (A) by 25 Nov.
 
@@ -153,7 +153,7 @@ Month dummies can't be estimated for months the model hasn't seen, so one model 
 - [ ] What did the professor mean by "complete weeks only from July 2025"?
 - [x] Is `date` the sale date or the crawl date? **The crawl date:** the day the crawler recorded the item as sold. On normal days it is close to the sale date. On abnormal days rows are shifted by a few days, or sales from weeks earlier are backfilled onto one day. Daily counts are unreliable there; weekly totals are usable and monthly totals nearly exact. Evidence in [`DATA_QUALITY.md`](DATA_QUALITY.md).
 - [ ] Does Session 3 or 4 teach a method the professor clearly expects (e.g. a forecasting method)? If so, revisit the parked list.
-- [ ] Track owners.
+- [x] Track owners: A Mark, B Sara, C Cynthia.
 
 ## 8. Decision log
 
