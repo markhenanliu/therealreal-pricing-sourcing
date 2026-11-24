@@ -84,9 +84,9 @@ Month dummies can't be estimated for months the model hasn't seen, so one model 
 
 ### Sourcing scorecard: descriptive, no extra model
 
-- **Segment:** brand × subcategory with at least 500 sales (keeps rankings stable).
+- **Segment:** brand family × `category_2` (e.g. Chanel handbags) with at least 500 sales, matching the level of Track B's brand indices; brand × subcategory detail is in the same table (`data/processed/sell_metrics_segment.parquet`, notebook 06).
 - **Price momentum (x-axis):** change in the segment's hedonic index, last 6 months vs the 6 months before.
-- **Sell speed (y-axis):** median DOM. DOM is computed only for items listed Aug 2025 – May 2026, so every segment is measured on the same cohort window. Earlier IDs can't be dated, and later listings haven't had time to sell slowly. Sales dated in the broken window are excluded.
+- **Sell speed (y-axis):** median DOM (or the share sold within 30 days). DOM is computed only for items listed Aug 2025 – May 2026, so every segment is measured on the same cohort window. Earlier IDs can't be dated, and later listings haven't had time to sell slowly. Sales dated in the broken window are excluded.
 - **Also shown:** markdown share (color), volume (bubble size), YoY supply growth (table).
 
 | | **Sells fast** | **Sells slow** |
@@ -169,3 +169,6 @@ Month dummies can't be estimated for months the model hasn't seen, so one model 
 | 17 Nov 2026 | Broken window fixed at 18 Feb – 3 Apr 2026. Reference level is the median of the 28 surrounding days (day itself and missing days excluded); clusters touching Feb–Apr are kept whole. Stored in `data/interim/broken_window.json` and `config.BROKEN_WINDOW` |
 | 17 Nov 2026 | `date` treated as the crawl date: volume analysed weekly or monthly, never daily; 34 isolated abnormal days flagged (`is_isolated_abnormal_day`), not dropped |
 | 17 Nov 2026 | `brand_clean` uses Track B's rule (generic words → `unbranded`, missing → `unknown`); brand recovery from titles left to Track A (notebook 03) |
+| 24 Nov 2026 | Track A: missing brands recovered from the URL slug (60,555 rows; 99.1% exact on rows with a known brand); `brand_family` rolls 965 sub-line, collaboration and parsing variants up to the parent brand. Use `brand_family` for brand-level work. Jewelry with no brand anywhere is `unbranded` |
+| 24 Nov 2026 | Track A title features delivered as `data/processed/title_features.parquet` (one row per `listing_id`, readable columns plus 132 `tf_` 0/1 and numeric columns for `HedonicOLS(feature_cols=...)`); recovered brand named `brand_recovered` so the clean table's `brand_clean` stays as Track C wrote it |
+| 24 Nov 2026 | Scorecard segments are brand family × `category_2` with ≥ 500 sales (was brand × subcategory), to match the brand indices; sell metrics in `sell_metrics_segment.parquet` at both levels |

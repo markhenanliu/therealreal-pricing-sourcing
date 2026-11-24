@@ -25,9 +25,11 @@ One row per sold listing, as estimated by Grips Intelligence from crawls of ther
 | `brand_clean` | 02: `brand_slug` lowercased; generic words (ring, earrings, …) → `unbranded`; missing → `unknown`. 03: missing brands recovered from the start of `listing_slug` (`trr.features.recover_brand`); jewelry with no brand anywhere → `unbranded` | 02 / 03 |
 | `brand_source` | Where `brand_clean` came from: `slug_field` (original brand), `slug_prefix` (recovered from the URL slug), `unbranded` (jewelry, no brand found), `unknown` (handbag or shoe, no brand found) | 03 |
 | `brand_family` | Parent brand: sub-lines, collaborations and parsing variants rolled up to the shortest leading slug part with ≥ 1,000 sales (`prada-sport` → `prada`, `gucci-x-adidas` → `gucci`). Use for brand-level indices and the scorecard. Limits: collaborations go to the first-named brand (`new-balance-x-miu-miu` → `new-balance`); `yves-saint-laurent` and `saint-laurent` stay separate | 03 |
-| `markdown_flag` | `price_usd` has cents of .25, .50 or .75 | 06 |
+| `markdown_flag` | `price_usd` has cents of .25, .50 or .75 (a percentage discount on a round list price; a lower bound on markdowns) | 06 |
 | `est_list_date` | Earliest date on which the running maximum of daily `listing_id`s passes this ID; missing for IDs older than the data | 06 |
-| `dom` | **DOM (days on market)** = `date − est_list_date`; used only for items listed Aug 2025 – May 2026 (see PROPOSAL §4) | 06 |
+| `dom` | **DOM (days on market)** = `date − est_list_date`, in days; never negative | 06 |
+| `in_dom_cohort` | Listed 1 Aug 2025 – 31 May 2026 and not sold in the broken window; DOM medians and shares use only these rows | 06 |
+| `sold_within_30d` | In the DOM cohort and `dom ≤ 30` | 06 |
 | `pred_log_price` | Hedonic prediction-fit estimate of log price from item attributes only | 04 |
 
 ## Title features: `data/processed/title_features.parquet` (notebook 03)
@@ -50,3 +52,20 @@ One row per clean `listing_id` (3,200,268). Join onto the clean table with `on="
 | `is_vintage`, `has_tags` | Title says "vintage"; "w/ tags" |
 | `year`, `year_bucket` | 4-digit year in the title (model names like "Horsebit 1955" excluded); bucket `pre_2000`, `y2000_2014`, `y2015_2019`, `y2020_plus`, else `none` |
 | `tf_*` | Model-ready numeric columns: one 0/1 indicator per non-reference level with ≥ 200 rows, the flags as 0/1, and `tf_log_carat = log(1 + carat_weight)`. References: model `other`, material `leather`, size `none`, metal `none`, stone `none`, year `none`. Pass `feature_cols=[c for c in df if c.startswith("tf_")]` to `HedonicOLS` |
+
+## Sell metrics: `data/processed/sell_metrics_*.parquet` (notebook 06)
+
+`sell_metrics_listing.parquet`: one row per clean `listing_id` with `est_list_date`, `dom`, `in_dom_cohort`, `sold_within_30d`, `markdown_flag` (defined above).
+
+`sell_metrics_segment.parquet`: one row per segment, built by `trr.sell_metrics.build_segment_table`.
+
+| Column | Definition |
+|---|---|
+| `level` | `brand_category` (brand family × `category_2`; `subcategory` is empty) or `brand_subcategory` |
+| `brand_family`, `category_2`, `subcategory` | Segment keys |
+| `sales`, `sales_recent` | All clean sales; sales since 18 Apr 2026 (last 6 months) |
+| `dom_sales` | Sales in the DOM cohort |
+| `median_dom`, `share_sold_30d` | On the DOM cohort |
+| `median_dom_normal_days` | Same median without the 34 isolated abnormal crawl days (sensitivity check) |
+| `markdown_share`, `markdown_share_recent` | Share of sales with `markdown_flag`, all sales and since 18 Apr 2026 |
+| `sales_aug_oct_2025`, `sales_aug_oct_2026`, `yoy_growth` | Sales 1 Aug – 17 Oct of each year and the growth between them (supply growth; early Aug 2025 has crawl spikes, see notebook 02) |
