@@ -61,15 +61,15 @@ Source: Grips Intelligence web-crawl estimates of TRR sold listings. Three parqu
 
 | Step | What we do | Course concepts applied |
 |---|---|---|
-| **1. Exploration** | Volume, revenue and price by category, brand and time. Brand concentration using **HHI (Herfindahl-Hirschman Index**, how concentrated sales are among a few brands). Weekly pattern. DOM and markdown distributions. | Five data families; transaction log vs panel (S1). Seasonality checks (S2 p14) |
-| **2. Data quality** | Dedupe, broken-window flag, brand cleaning, price filters, sale-date vs crawl-date check. Output `data/interim/sales_clean.parquet`. | Assignment 1 data-quality template; crawl-data caveats (S1) |
-| **3–4a. Title features** | Keyword dictionaries for the top brands' models (Classic Flap, Birkin, Neverfull, Marmont…), materials, size words, "Vintage", "w/ Tags", year; plus **TF-IDF (term frequency–inverse document frequency**, word-importance weights) on the full title. | Attribute-sourcing playbook (S2 p73). Product representation (S3) |
-| **3–4b. Hedonic price model** | Same features, two fits (see §4): a **prediction fit** scored on future months, and an **index fit** that produces brand price indices. Baseline **OLS (ordinary least squares)** on log price vs a LightGBM gradient-boosting challenger. | "Four questions, four tools": prediction (S2 p75). Predictive methods (S3). ML (S4) |
-| **3–4c. Sourcing scorecard** | For each brand × subcategory segment: price momentum (from the index fit), median DOM, markdown share, YoY supply growth, volume. Shown as a 2×2 (price momentum × sell speed). Optional k-means clustering on the same metrics. | Assortment metrics: SKU productivity, category share, depth (S2 p65). k-means (S2 p102) |
-| **5. Results & visuals** | Brand price indices (Chanel, Hermès, Louis Vuitton, Gucci…). Hedonic vs naive median index to show the **composition effect** (mix shifts distorting averages). Title attributes that move price. Model performance vs baseline. Sourcing 2×2. | Composition effects (S2 p30). Chanel case at scale (S4) |
-| **6. Managerial implications** | Price guidance for consignors; where to send sales reps (which segments to chase); markdown policy (rising discounts erode take rate and consignor trust); which brands are gaining or losing resale value. | "Who should care and why"; "moving the needle ≥ statistical significance" (S1 p9) |
-| **7. External data** | Brand retail list prices; Google Trends / social interest; competitor resale prices (Fashionphile, Rebag, Vestiaire Collective, eBay); TRR internal list prices, markdown history, condition grades, unsold inventory, page views; macro and wealth indicators. | Five data families: interest and external data (S1) |
-| **8. Stakeholders** | TRR pricing, merchandising and supply-acquisition teams; consignors; buyers; luxury brands (resale value as brand strength, e.g. Fendi ↓ vs Hermès ↑); investors (TRR is listed). | Six-stakeholder framework (S1 p14–29) |
+| **1. Exploration** | Volume, revenue and price by category, brand and time. Brand concentration using **HHI (Herfindahl-Hirschman Index**, how concentrated sales are among a few brands). Weekly pattern. DOM and markdown distributions. | Five data families; transaction log vs sales panel (S1 p53–68). Seasonality checks (S2 p14–15) |
+| **2. Data quality** | Dedupe, broken-window flag, brand cleaning, price filters, sale-date vs crawl-date check. Output `data/interim/sales_clean.parquet`. | Assignment 1 data-quality checks (S1 p70–73). Crawl caveats: crawled prices miss checkout codes; daily vs weekly files, listed vs paid prices (S4 p73–74). Structural breaks (S3 p44–45) |
+| **3–4a. Title features** | Keyword dictionaries for the top brands' models (Classic Flap, Birkin, Neverfull, Marmont…), materials, size words, "Vintage", "w/ Tags", year; plus **TF-IDF (term frequency–inverse document frequency**, word-importance weights) on the full title. | Attribute-sourcing playbook (S2 p73). Product representation: one-hot attributes vs embeddings (S3 p79); attributes tagged by rule or **LLM** (large language model) and checked by hand (S3 p136). TF-IDF is not taught; it is used only as Track B's benchmark |
+| **3–4b. Hedonic price model** | Same features, two fits (see §4): a **prediction fit** scored on future months, and an **index fit** that produces brand price indices. Baseline **OLS (ordinary least squares)** on log price vs a LightGBM gradient-boosting challenger. | "Four questions, four tools": prediction (S2 p75). Report the baseline next to every model; out-of-sample evaluation (S3 p13); benchmark against a brand-only model (S3 p113). Ridge as the class's winning model and "features and validation mattered more than the algorithm" (S4 p8); gradient-boosted trees (S3 p38) |
+| **3–4c. Sourcing scorecard** | For each brand family × category segment (e.g. Chanel handbags): price momentum (from the index fit), median DOM, markdown share, YoY supply growth, volume. Shown as a 2×2 (price momentum × sell speed). Optional k-means clustering on the same metrics. | Assortment metrics: SKU productivity, category share, depth (S2 p65–66). k-means and silhouette (S2 p102–107; S3 p102–108) |
+| **5. Results & visuals** | Brand price indices (Chanel, Hermès, Louis Vuitton, Gucci…). Hedonic vs naive median index to show the **composition effect** (mix shifts distorting averages). Title attributes that move price. Model performance vs baseline. Sourcing 2×2. | Composition effects (S2 p30). Confounding: a raw attribute gap can be the brand in disguise (S3 p114). Chanel handbag case named in the project brief (S1 p100) |
+| **6. Managerial implications** | Price guidance for consignors; where to send sales reps (which segments to chase); markdown policy (rising discounts erode take rate and consignor trust); which brands are gaining or losing resale value. | "Who should care and why"; "moving the needle ≥ statistical significance" (S1 p9). Answer, one chart, one method, then recommendation (S4 p57 mini-case format) |
+| **7. External data** | Brand retail list prices; Google Trends / social interest; competitor resale prices (Fashionphile, Rebag, Vestiaire Collective, eBay); TRR internal list prices, markdown history, condition grades, unsold inventory, page views; macro and wealth indicators. | Five data families: interest and external data (S1 p53–68). Is the data known at decision time? (S3 p31). Search interest as an early signal (S3 p37, p65). Sales data hides unmet demand (S3 p66). Project data has no images; image features would need TRR's photos (S3 p109–110) |
+| **8. Stakeholders** | TRR pricing, merchandising and supply-acquisition teams; consignors; buyers; luxury brands (resale value as brand strength, e.g. Fendi ↓ vs Hermès ↑); investors (TRR is listed). | Six-stakeholder framework (S1 p14–29). "Stakeholder \| Implication" table: who gains, who loses, what we recommend (S4 p57, p70). Ethics checklist for pricing that affects consignors (S4 p48–53) |
 
 ---
 
@@ -112,7 +112,7 @@ Month dummies can't be estimated for months the model hasn't seen, so one model 
 4. From titles to features
 5. Model design: two fits, two jobs
 6. Model performance vs baseline
-7. Brand price indices: the Chanel case at scale, and the composition effect
+7. Brand price indices: the Chanel case from the project brief at scale, and the composition effect
 8. What in a title moves the price
 9. Sourcing 2×2
 10. Managerial implications
@@ -133,10 +133,10 @@ Month dummies can't be estimated for months the model hasn't seen, so one model 
 | Dates | Milestone |
 |---|---|
 | 17–19 Nov | Steps 1–2; `sales_clean.parquet` frozen 19 Nov |
-| 17 Nov | Session 3 (product representation, predictive methods): check for methods to fold in |
+| 17 Nov | Session 3 (forecasting, embeddings, product representation): mapped into §3 on 24 Nov |
 | 20 Nov | Title features v1 |
 | 20–24 Nov | Pricing model and indices (B); DOM and markdown metrics (A); exploration charts (C) |
-| 24 Nov | Session 4 (ML, ethics, Chanel case): align the index method with the case |
+| 24 Nov | Session 4 (Assignment 2 results, agentic commerce, ethics, mini-cases): mapped into §3. The deck has no Chanel case or price-index method, so §4's index design stands |
 | 25–27 Nov | Scorecard; steps 5–8 |
 | 28–30 Nov | Deck and rehearsal; everyone presents |
 | 1 Dec | Submit slides + code before 1:00 pm; present |
@@ -152,7 +152,7 @@ Month dummies can't be estimated for months the model hasn't seen, so one model 
 
 - [ ] What did the professor mean by "complete weeks only from July 2025"?
 - [x] Is `date` the sale date or the crawl date? **The crawl date:** the day the crawler recorded the item as sold. On normal days it is close to the sale date. On abnormal days rows are shifted by a few days, or sales from weeks earlier are backfilled onto one day. Daily counts are unreliable there; weekly totals are usable and monthly totals nearly exact. Evidence in [`DATA_QUALITY.md`](DATA_QUALITY.md).
-- [ ] Does Session 3 or 4 teach a method the professor clearly expects (e.g. a forecasting method)? If so, revisit the parked list.
+- [x] Does Session 3 or 4 teach a method the professor clearly expects? **No single required method.** Session 3 is mostly forecasting (**ARIMA**, autoregressive integrated moving average models; Prophet; naive baselines; **WAPE**, weighted absolute percentage error, and **MASE**, mean absolute scaled error) and embeddings; Session 4 covers Assignment 2 results, agentic commerce, ethics and mini-cases ("one chart and one method from the course", S4 p57). Our methods map to them in §3. The parked volume forecast stays parked; if time allows, a weekly seasonal-naive vs exponential-smoothing comparison would apply S3 p13 directly.
 - [x] Track owners: A Mark, B Sara, C Cynthia.
 
 ## 8. Decision log
@@ -172,3 +172,4 @@ Month dummies can't be estimated for months the model hasn't seen, so one model 
 | 24 Nov 2026 | Track A: missing brands recovered from the URL slug (60,555 rows; 99.1% exact on rows with a known brand); `brand_family` rolls 965 sub-line, collaboration and parsing variants up to the parent brand. Use `brand_family` for brand-level work. Jewelry with no brand anywhere is `unbranded` |
 | 24 Nov 2026 | Track A title features delivered as `data/processed/title_features.parquet` (one row per `listing_id`, readable columns plus 132 `tf_` 0/1 and numeric columns for `HedonicOLS(feature_cols=...)`); recovered brand named `brand_recovered` so the clean table's `brand_clean` stays as Track C wrote it |
 | 24 Nov 2026 | Scorecard segments are brand family × `category_2` with ≥ 500 sales (was brand × subcategory), to match the brand indices; sell metrics in `sell_metrics_segment.parquet` at both levels |
+| 24 Nov 2026 | Course-concept references in §3 updated to the Session 3–4 slides with page numbers. Neither deck contains the Chanel handbag case or a price-index method; the case is kept as framing from the project brief (S1 p100) |
