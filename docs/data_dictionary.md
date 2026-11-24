@@ -21,7 +21,7 @@ One row per sold listing, as estimated by Grips Intelligence from crawls of ther
 | Field | Definition | Notebook |
 |---|---|---|
 | `is_duplicate` | Later occurrence of a `listing_id` already seen | 02 |
-| `in_broken_window` | Date falls in the broken window set by the rule in PROPOSAL §2 (provisionally 18 Feb – 4 Apr 2026) | 02 |
+| `in_broken_window` | Date falls in the broken window set by the rule in PROPOSAL §2: 18 Feb – 3 Apr 2026 (notebook 02) | 02 |
 | `brand_clean` | 02: `brand_slug` lowercased; generic words (ring, earrings, …) → `unbranded`; missing → `unknown`. 03: missing brands recovered from the start of `listing_slug` (`trr.features.recover_brand`); jewelry with no brand anywhere → `unbranded` | 02 / 03 |
 | `brand_source` | Where `brand_clean` came from: `slug_field` (original brand), `slug_prefix` (recovered from the URL slug), `unbranded` (jewelry, no brand found), `unknown` (handbag or shoe, no brand found) | 03 |
 | `brand_family` | Parent brand: sub-lines, collaborations and parsing variants rolled up to the shortest leading slug part with ≥ 1,000 sales (`prada-sport` → `prada`, `gucci-x-adidas` → `gucci`). Use for brand-level indices and the scorecard. Limits: collaborations go to the first-named brand (`new-balance-x-miu-miu` → `new-balance`); `yves-saint-laurent` and `saint-laurent` stay separate | 03 |
@@ -29,3 +29,24 @@ One row per sold listing, as estimated by Grips Intelligence from crawls of ther
 | `est_list_date` | Earliest date on which the running maximum of daily `listing_id`s passes this ID; missing for IDs older than the data | 06 |
 | `dom` | **DOM (days on market)** = `date − est_list_date`; used only for items listed Aug 2025 – May 2026 (see PROPOSAL §4) | 06 |
 | `pred_log_price` | Hedonic prediction-fit estimate of log price from item attributes only | 04 |
+
+## Title features: `data/processed/title_features.parquet` (notebook 03)
+
+One row per clean `listing_id` (3,200,268). Join onto the clean table with `on="listing_id", validate="1:1"`. It has no `brand_clean` column, so nothing clashes. Built by `trr.title_features.build_title_features`.
+
+| Column | Definition |
+|---|---|
+| `brand_recovered` | `brand_clean` after slug recovery (see `brand_clean` above) |
+| `brand_source`, `brand_family` | As defined above |
+| `model` | Named model or line, e.g. `hermes_birkin`, `chanel_classic_flap`, `lv_neverfull`, `cartier_love`. 77 handbag models across 13 houses, 6 shoe lines, 6 jewelry houses; `other` when none matches; `n/a` outside those categories |
+| `material` | Handbags and shoes: `exotic`, `exotic_look` (prints or embossing of exotic skins), `patent`, `suede`, `canvas` (incl. coated monogram canvas), `nylon`, `textile`, else `leather` (also when nothing is stated); `n/a` for jewelry |
+| `is_exotic` | `material == "exotic"` |
+| `size_word` | Handbags: `nano_micro`, `mini`, `small`, `medium`, `large`, `jumbo_maxi` (LV PM/MM/GM/BB mapped in), else `none`; `n/a` otherwise |
+| `metal` | Jewelry: `platinum`, `gold_19k_24k`, `gold_18k`, `gold_14k`, `gold_10k_or_less`, else `none`; `n/a` otherwise |
+| `carat_weight`, `has_carat` | Jewelry: stated carat weight (`2.00ctw` → 2.0), 0 if none |
+| `main_stone` | Jewelry: first stone group named in the title: `diamond`, `precious_color` (sapphire, emerald, ruby), `pearl`, `other_gem`, `costume` (crystal, resin, enamel, faux…), else `none` |
+| `is_lab_grown` | Jewelry title says lab-grown or lab-created |
+| `shoe_embellished`, `shoe_studded`, `shoe_printed`, `shoe_glitter_metallic` | Shoe title details |
+| `is_vintage`, `has_tags` | Title says "vintage"; "w/ tags" |
+| `year`, `year_bucket` | 4-digit year in the title (model names like "Horsebit 1955" excluded); bucket `pre_2000`, `y2000_2014`, `y2015_2019`, `y2020_plus`, else `none` |
+| `tf_*` | Model-ready numeric columns: one 0/1 indicator per non-reference level with ≥ 200 rows, the flags as 0/1, and `tf_log_carat = log(1 + carat_weight)`. References: model `other`, material `leather`, size `none`, metal `none`, stone `none`, year `none`. Pass `feature_cols=[c for c in df if c.startswith("tf_")]` to `HedonicOLS` |
