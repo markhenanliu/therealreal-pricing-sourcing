@@ -198,3 +198,75 @@ def test_title_ridge_terms_align_with_vocabulary():
     terms = model.top_title_terms(n=2)
     assert terms["title_term"].iloc[0] in {"croc", "mini", "mini croc", "croc bag"}
     assert terms["ridge_weight"].iloc[0] > 0 > terms["ridge_weight"].iloc[-1]
+
+
+def test_indicator_ignores_unseen_values_without_warning():
+    import warnings
+
+    from trr.pricing import _indicator
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        m = _indicator(pd.Series(["a", "zzz", "b"]), pd.Index(["a", "b"]))
+    assert m.toarray().tolist() == [[1, 0], [0, 0], [0, 1]]
+
+
+def test_brand_col_switches_the_brand_used():
+    data = add_model_columns(make_clean(n_per_cell=40))
+    # A coarser brand key: chanel and gucci share one family.
+    data["brand_family"] = data["brand_clean"].astype(str).replace({"gucci": "chanel"})
+    train, _ = split_holdout(data)
+    model = HedonicOLS(min_brand_sales=10, brand_col="brand_family").fit(train)
+    assert set(model.brands_) == {"chanel", "coach"}
+    base = MedianBaseline(min_cell_sales=5, brand_col="brand_family").fit(train)
+    assert all(k.split("|")[0] in {"chanel", "coach"} for k in base.cell_.index)
+
+
+def test_reference_ratio_against_named_brand():
+    from trr.pricing import reference_ratio
+
+    train, _ = split_holdout(add_model_columns(make_clean(n_per_cell=40)))
+    coefs = HedonicOLS(min_brand_sales=10).fit(train).coefficients()
+    ratio = reference_ratio(coefs, "coach")
+    assert ratio["coach"] == pytest.approx(1.0)
+    assert ratio["chanel"] == pytest.approx(3.0, rel=1e-3)
+    with pytest.raises(KeyError):
+        reference_ratio(coefs, "hermes")
+
+
+def test_join_title_features_contract(tmp_path):
+    from trr.pricing import join_title_features, load_title_features, title_feature_columns
+
+    clean = add_model_columns(make_clean())
+    tf = pd.DataFrame(
+        {
+            "listing_id": clean["listing_id"],
+            "brand_family": clean["brand_clean"].astype(str),
+            "brand_recovered": clean["brand_clean"].astype(str),
+            "tf_material_exotic": (clean.index % 3 == 0).astype("int8"),
+            "tf_log_carat": 0.0,
+        }
+    )
+    path = tmp_path / "title_features.parquet"
+    tf.to_parquet(path, index=False)
+    loaded = load_title_features(path, expected_rows=len(clean))
+    joined = join_title_features(clean, loaded)
+    assert len(joined) == len(clean)
+    assert title_feature_columns(joined) == ["tf_material_exotic", "tf_log_carat"]
+    assert (joined["brand_clean"].astype(str) == clean["brand_clean"].astype(str)).all()
+
+    with pytest.raises(ValueError, match="no title-feature row"):
+        join_title_features(clean, loaded.iloc[1:])
+    with pytest.raises(ValueError, match="duplicate"):
+        pd.concat([tf, tf.iloc[[0]]]).to_parquet(path, index=False)
+        load_title_features(path, expected_rows=None)
+    with pytest.raises(ValueError, match="missing values"):
+        tf.assign(tf_log_carat=np.where(tf.index == 0, np.nan, 0.0)).to_parquet(path, index=False)
+        load_title_features(path, expected_rows=None)
+
+
+def test_sparse_numeric_block_matches_dense():
+    from trr.pricing import _numeric_block
+
+    frame = pd.DataFrame({"a": [0, 1, 0, 2], "b": [0.5, 0, 0, 0], "c": [0, 0, 0, 0]})
+    assert np.allclose(_numeric_block(frame, ["a", "b", "c"]).toarray(), frame.to_numpy())

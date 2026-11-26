@@ -30,9 +30,10 @@ import scipy.sparse as sp
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LinearRegression, Ridge
 
-from trr.config import INTERIM_DIR
+from trr.config import INTERIM_DIR, PROCESSED_DIR
 
 CLEAN_FILE = INTERIM_DIR / "sales_clean.parquet"
+TITLE_FEATURES_FILE = PROCESSED_DIR / "title_features.parquet"  # notebook 03 (Track A)
 EXPECTED_CLEAN_ROWS = 3_200_268  # notebook 02, 17 Nov 2026
 
 BASE_DATE = pd.Timestamp("2025-02-10")  # first day in the data; trend is years since then
@@ -117,6 +118,58 @@ def add_model_columns(df: pd.DataFrame) -> pd.DataFrame:
     out["years"] = (out["date"] - BASE_DATE).dt.days.astype(float) / 365.25
     out["month"] = out["date"].dt.strftime("%Y-%m")
     out["log_price"] = np.log(out["price_usd"].astype(float))
+    return out
+
+
+def load_title_features(
+    path: Path = TITLE_FEATURES_FILE,
+    extra_columns: tuple[str, ...] = ("brand_family", "brand_recovered"),
+    expected_rows: int | None = EXPECTED_CLEAN_ROWS,
+) -> pd.DataFrame:
+    """Load Track A's ``title_features.parquet``: ``listing_id``, ``extra_columns``, ``tf_*``.
+
+    Checks the notebook 03 contract: one row per ``listing_id``, the expected row count,
+    and no missing values in the ``tf_`` columns.
+    """
+    if not Path(path).exists():
+        raise FileNotFoundError(f"{path} not found. Run notebooks/03_title_features.ipynb first.")
+    import pyarrow.parquet as pq
+
+    names = pq.read_schema(path).names
+    tf_cols = [c for c in names if c.startswith("tf_")]
+    tf = pd.read_parquet(path, columns=["listing_id", *extra_columns, *tf_cols])
+    problems = []
+    if expected_rows is not None and len(tf) != expected_rows:
+        problems.append(f"{len(tf):,} rows, expected {expected_rows:,}")
+    if not tf["listing_id"].is_unique:
+        problems.append("duplicate listing_id")
+    if tf[tf_cols].isna().any().any():
+        problems.append("missing values in tf_ columns")
+    if problems:
+        raise ValueError("Title-feature contract broken: " + "; ".join(problems))
+    for col in extra_columns:
+        tf[col] = tf[col].astype("category")
+    return tf
+
+
+def title_feature_columns(df: pd.DataFrame) -> list[str]:
+    """The model-ready ``tf_`` columns of a frame, in order."""
+    return [c for c in df.columns if c.startswith("tf_")]
+
+
+def join_title_features(df: pd.DataFrame, tf: pd.DataFrame) -> pd.DataFrame:
+    """Join title features onto the clean table, one-to-one on ``listing_id``.
+
+    Every clean listing must have a feature row; the clean table's own columns
+    (including ``brand_clean``) are left unchanged.
+    """
+    clash = (set(df.columns) & set(tf.columns)) - {"listing_id"}
+    if clash:
+        raise ValueError(f"Columns on both sides of the join: {sorted(clash)}")
+    out = df.merge(tf, on="listing_id", how="left", validate="1:1", indicator=True)
+    unmatched = int((out.pop("_merge") != "both").sum())
+    if unmatched:
+        raise ValueError(f"{unmatched:,} clean listings have no title-feature row")
     return out
 
 
@@ -221,13 +274,14 @@ def metrics_table(
 class MedianBaseline:
     """Training-period median price with fallbacks.
 
-    Level 1: ``brand_clean`` × ``subcat_key`` median, if the cell has at least
-    ``min_cell_sales`` training sales. Then the ``subcat_key`` median, then the
-    ``category_2`` median, then the global median. ``level_`` records which
-    level priced each row of the last ``predict`` call.
+    Level 1: brand (``brand_col``, default ``brand_clean``) × ``subcat_key`` median, if
+    the cell has at least ``min_cell_sales`` training sales. Then the ``subcat_key``
+    median, then the ``category_2`` median, then the global median. ``level_``
+    records which level priced each row of the last ``predict`` call.
     """
 
     min_cell_sales: int = 20
+    brand_col: str = "brand_clean"
     cell_: pd.Series = field(init=False, repr=False)
     subcat_: pd.Series = field(init=False, repr=False)
     category_: pd.Series = field(init=False, repr=False)
@@ -240,7 +294,7 @@ class MedianBaseline:
             stats = g.agg(["median", "size"])
             return stats.loc[stats["size"] >= self.min_cell_sales, "median"]
 
-        cell = medians(["brand_clean", "subcat_key"])
+        cell = medians([self.brand_col, "subcat_key"])
         cell.index = cell.index.map(lambda t: f"{t[0]}|{t[1]}")
         self.cell_ = cell
         self.subcat_ = medians(["subcat_key"])
@@ -249,7 +303,7 @@ class MedianBaseline:
         return self
 
     def predict(self, frame: pd.DataFrame) -> np.ndarray:
-        brand = frame["brand_clean"].astype(str)
+        brand = frame[self.brand_col].astype(str)
         sub = frame["subcat_key"].astype(str)
         levels = [
             ("brand x subcategory", (brand + "|" + sub).map(self.cell_)),
@@ -271,12 +325,43 @@ class MedianBaseline:
 
 def _indicator(values: pd.Series, vocab: pd.Index) -> sp.csr_matrix:
     """Sparse 0/1 matrix with one column per ``vocab`` entry; other values are all-zero."""
-    codes = pd.Categorical(values.astype(str), categories=vocab).codes
+    codes = vocab.get_indexer(values.astype(str))  # -1 for values not in vocab
     rows = np.flatnonzero(codes >= 0)
     return sp.csr_matrix(
         (np.ones(len(rows), dtype=np.float32), (rows, codes[rows])),
         shape=(len(values), len(vocab)),
     )
+
+
+def _numeric_block(frame: pd.DataFrame, cols: list[str]) -> sp.csr_matrix:
+    """Sparse matrix of numeric columns, built one column at a time.
+
+    Title-feature columns are mostly zero; converting 130+ of them to one dense
+    float array first would need over 1 GB for the training set.
+    """
+    rows, cols_idx, vals = [], [], []
+    for j, col in enumerate(cols):
+        values = frame[col].to_numpy(dtype=np.float32)
+        nz = np.flatnonzero(values)
+        rows.append(nz)
+        cols_idx.append(np.full(len(nz), j, dtype=np.int32))
+        vals.append(values[nz])
+    return sp.csr_matrix(
+        (np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols_idx))),
+        shape=(len(frame), len(cols)),
+    )
+
+
+def reference_ratio(coefs: pd.DataFrame, level: str, term: str = "brand") -> pd.Series:
+    """Price ratios of every ``term`` level against a named ``level`` (e.g. ``coach``).
+
+    Uses ``HedonicOLS.coefficients()``; the ratio of two levels does not depend on
+    which level the model used as its reference.
+    """
+    sub = coefs.loc[coefs["term"].eq(term)].set_index("level")["coef"]
+    if level not in sub.index:
+        raise KeyError(f"{level!r} is not a {term} level of this model")
+    return np.exp(sub - sub[level]).rename(f"ratio_vs_{level}")
 
 
 @dataclass
@@ -298,8 +383,9 @@ class HedonicOLS:
     - **Trend**: ``years`` since 10 Feb 2025; the only time input, so the model can
       score future months.
     - **Extra features** (``feature_cols``): numeric or 0/1 columns already on the
-      frame, e.g. Track A's title attributes joined on ``listing_id``. Each gets one
-      coefficient. Leave empty until the attribute table is agreed.
+      frame, e.g. Track A's ``tf_`` title attributes (``join_title_features``). Each
+      gets one coefficient.
+    - ``brand_col``: which brand column to use (``brand_clean`` or ``brand_family``).
 
     A coefficient ``c`` means a price ratio of ``exp(c)`` against the reference,
     holding the other inputs fixed. ``exp(prediction)`` estimates the conditional
@@ -309,6 +395,7 @@ class HedonicOLS:
     min_brand_sales: int = 100
     min_cell_sales: int | None = None
     feature_cols: tuple[str, ...] = ()
+    brand_col: str = "brand_clean"
     brands_: pd.Index = field(init=False, repr=False)
     subcats_: pd.Index = field(init=False, repr=False)
     cells_: pd.Index = field(init=False, repr=False)
@@ -316,7 +403,7 @@ class HedonicOLS:
     model_: LinearRegression = field(init=False, repr=False)
 
     def _brand_key(self, frame: pd.DataFrame) -> pd.Series:
-        brand = frame["brand_clean"].astype(str)
+        brand = frame[self.brand_col].astype(str)
         return brand.where(brand.isin(self.brands_), OTHER_BRAND)
 
     def _design(self, frame: pd.DataFrame) -> sp.csr_matrix:
@@ -328,8 +415,7 @@ class HedonicOLS:
         if self.min_cell_sales is not None:
             cell = brand + "|" + frame["subcat_key"].astype(str)
             blocks.append(_indicator(cell, self.cells_))
-        numeric = ["years", *self.feature_cols]
-        blocks.append(sp.csr_matrix(frame[numeric].to_numpy(dtype=np.float32)))
+        blocks.append(_numeric_block(frame, ["years", *self.feature_cols]))
         return sp.hstack(blocks, format="csr")
 
     def fit(self, train: pd.DataFrame) -> HedonicOLS:
@@ -339,7 +425,7 @@ class HedonicOLS:
 
     def _fit_levels(self, train: pd.DataFrame) -> None:
         """Choose brand, subcategory and cell levels from training counts only."""
-        counts = train["brand_clean"].astype(str).value_counts()
+        counts = train[self.brand_col].astype(str).value_counts()
         self.brands_ = pd.Index(sorted(counts.index[counts >= self.min_brand_sales]))
         sub_counts = train["subcat_key"].astype(str).value_counts()
         self.ref_subcat_ = str(sub_counts.index[0])
@@ -398,8 +484,8 @@ class TitleRidgeBenchmark(HedonicOLS):
     """``HedonicOLS`` inputs plus TF-IDF title words, fitted with Ridge.
 
     A benchmark for how much the title text adds, not an interpretable model:
-    Ridge shrinks every coefficient, so they are not OLS effects. Replaced by
-    Track A's agreed title features once ``title_features.parquet`` exists.
+    Ridge shrinks every coefficient, so they are not OLS effects. It sets the target
+    that the interpretable OLS with Track A's ``tf_`` attributes is compared against.
     """
 
     alpha: float = 10.0
