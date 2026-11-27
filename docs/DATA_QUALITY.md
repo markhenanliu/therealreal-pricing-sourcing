@@ -165,7 +165,7 @@ Mean rows per weekday, with an average day = 100:
 | Issue | Detail | Owner |
 |---|---|---|
 | Missing brands | 28.5% of jewelry rows (155,150) have `brand_clean = 'unknown'`, against 2.1% for women's handbags and shoes. Brands could be recovered from titles or `listing_slug` | Track A (notebook 03) |
-| "Complete weeks only from July 2025" (course brief) | Outside the window only 3 days are missing (23 Apr 2025, 6 Aug 2025, 7 Jul 2026), and only one of them is before July 2025. Missing days don't explain the cut-off, though the isolated abnormal days cluster in Feb–Aug 2025 (27 of 34) | Ask the professor |
+| "Complete weeks only from July 2025" (course brief) | Outside the window only 3 days are missing (23 Apr 2025, 6 Aug 2025, 7 Jul 2026), and only one of them is before July 2025. Missing days don't explain the cut-off, though the isolated abnormal days cluster in Feb–Aug 2025 (27 of 34) | Settled by a robustness check (PROPOSAL §7, 24 Nov): results hold without Feb–Jun 2025 except the overall price trend |
 | DOM and crawl dates | Days on market = `date − est_list_date`, so a sale date that is really a crawl date biases DOM: by up to weeks inside the window, by a few days on shifted days, and upward on the two backfill days | Track A (notebook 06) |
 
 ### What this means for each track
