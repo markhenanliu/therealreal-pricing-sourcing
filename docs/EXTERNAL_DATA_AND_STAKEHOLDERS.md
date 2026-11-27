@@ -1,9 +1,9 @@
 # Steps 7 and 8: external data and stakeholders (draft for Track C)
 
-**Status:** first draft by Mark (Track A), 24 Nov 2026, for Cynthia to build the deck sections from. Not slides: this is the content and the evidence. Edit freely.
+**Status:** first draft by Mark (Track A), 24 Nov 2026, for Cynthia to build the deck sections from. Not slides: this is the content and the evidence. Edit freely. Updated by Cynthia (Track C), 27 Nov 2026: the placeholders waiting on notebook 05 are filled from notebook 05 (price indices) and notebook 07 (sourcing scorecard).
 **Assignment wording.** Step 7: "Give an outline what additional external data sources the company should acquire to enhance the model." Step 8: "Give an assessment which stakeholders are most affected by the model and results."
 
-Numbers come from notebooks 01–06 and the checks recorded in `docs/PROPOSAL.md`. Items marked **[from 05]** depend on Sara's brand price indices (notebook 05, not merged yet) and should be filled in once they exist.
+Numbers come from notebooks 01–07, `reports/` and the checks recorded in `docs/PROPOSAL.md`. Price momentum is from Sara's notebook 05 (`data/processed/price_momentum_segment.parquet`, `data/processed/brand_price_index.parquet`); quadrants and GMV (gross merchandise value) shares are from notebook 07 (`reports/07_sourcing_scorecard.csv`). Momentum compares Apr–Sep 2026 with Oct 2025–Mar 2026, holding title attributes constant, and is read **against the segment's category** (`momentum_vs_category`).
 
 ---
 
@@ -49,19 +49,20 @@ We are TRR's data scientists, so some of the most valuable data is **internal to
 
 - **Pricing model** (notebooks 03–04): with title features it explains log price on unseen months far better than a price list (log R² 0.746 vs 0.676 for the brand × subcategory median). Readable effects: a Birkin sells for 5.5× other Hermès bags in the same subcategory; 18K gold 4.0× and platinum 3.8× vs jewelry with no metal named; "w/ Tags" 1.8×; vintage 0.8×. Weak spots: expensive and rare items.
 - **Sell speed and markdowns** (notebook 06): median 50 days on market (handbags 41, shoes 53, jewelry 57). Markdowns step up after about six weeks. Over the last 6 months, the markdown share of handbags rose sharply for the biggest brands: Gucci 33% → 47%, Prada 33% → 47%, Louis Vuitton 27% → 40%.
-- **Segments** (notebook 06, brand family × category):
+- **Segments** (notebooks 05–07, brand family × category):
 
-  | Segment | Median days on market | Sold within 30 days | Markdown share (all / last 6 months) | YoY supply growth |
-  |---|---|---|---|---|
-  | Hermès handbags | 61 | 20% | 11% / 17% | +17% |
-  | Chanel handbags | 53 | 27% | 18% / 27% | 0% |
-  | Louis Vuitton handbags | 46 | 35% | 27% / 40% | −5% |
-  | Fendi handbags | 36 | 42% | 28% / 36% | −19% |
-  | Coach handbags | 36 | 44% | 31% / 36% | +66% |
-  | Clare V handbags | 29 | 53% | 33% / 38% | −16% |
-  | Unbranded fine jewelry: rings | 78 | 15% | 21% / 25% | +9% |
+  | Segment | Median days on market | Sold within 30 days | Markdown share (all / last 6 months) | YoY supply growth | Price vs category (05) | Scorecard quadrant (07) |
+  |---|---|---|---|---|---|---|
+  | Hermès handbags | 61 | 20% | 11% / 17% | +17% | +7.4% | Source selectively |
+  | Chanel handbags | 53 | 27% | 18% / 27% | 0% | +9.1% | Source selectively |
+  | Louis Vuitton handbags | 46 | 35% | 27% / 40% | −5% | +2.9% | Source selectively |
+  | Fendi handbags | 36 | 42% | 28% / 36% | −19% | +4.3% | Source selectively (slow on the 30-day tie-break) |
+  | Coach handbags | 36 | 44% | 31% / 36% | +66% | −16.6% | Volume play (borderline tie-break) |
+  | Clare V handbags | 29 | 53% | 33% / 38% | −16% | +2.2%, band includes 0 | No clear price signal |
+  | Unbranded fine jewelry: rings | 78 | 15% | 21% / 25% | +9% | −1.8% | Deprioritize |
 
-- **Price trends by brand:** **[from 05]** which brands gain or lose resale value, quality-adjusted. Don't use supply growth as a stand-in: Fendi's −19% is fewer items sold, not lower prices.
+- **Price trends by brand** (notebook 05, quality-adjusted): whole categories fell between the two windows (handbags −6.1%, shoes −8.4%; rings +2.2%), partly seasonally, so segments are read against their category. Of 496 segments, 114 outpace their category, 162 lag, 215 are in line and 5 can't be estimated. **Gaining:** Christian Louboutin shoes +9.8%, Chanel handbags +9.1%, Manolo Blahnik shoes +8.8%, Hermès handbags +7.4%, Jimmy Choo shoes +7.3%, Prada shoes +6.8%, Louis Vuitton handbags +2.9%. **Losing:** Coach handbags −16.6%, Kate Spade handbags −10.8%, Stuart Weitzman shoes −10.5%. Chanel handbags' index is 108.1 in Sep 2026 (March 2025 = 100; 95% band 105.0–111.0); the March 2026 peak of 114.8 falls in the broken crawl window and is not treated as confirmed. Don't use supply growth as a stand-in: Fendi's −19% is fewer items sold, not lower prices (Fendi handbags are +4.3% against handbags).
+- **Scorecard** (notebook 07): 276 of the 496 segments have a clear price signal and get a quadrant: Source aggressively 69 (42 of them shoes), Source selectively 45, Volume play 63, Deprioritize 99. Source selectively holds 22% of the scorecard's sales but 47% of its GMV. All 276 keep their quadrant without the broken-window sales.
 
 ### Stakeholder table (draft)
 
@@ -71,11 +72,11 @@ Ordered from most to least affected.
 |---|---|---|---|
 | **Consignors** (TRR's suppliers) | Their payout is a share of the sale price. A better intake price means fewer items sitting past six weeks and fewer markdowns, which cut their payout. But the model underprices rare luxury items | Gain on mainstream items; **risk of loss on rare, expensive items** | Use the model as a guide, not an automatic price, above ~$2,500; show consignors the comparable sales behind a price |
 | **TRR pricing team** | Gets a price suggestion at intake with readable reasons (model, metal, carat, tags). The first six weeks are the window to sell at full price | Gain | Price right at intake rather than relying on the markdown schedule; review the six-week markdown step with list-price data (Step 7, item 2) |
-| **TRR sourcing / sales reps** | Fast-selling contemporary handbag brands (Clare V, Tumi, Fendi, vintage YSL: 29–36 days, 42–53% sold within 30 days) are shrinking in supply (−5% to −19% YoY). Hermès and Chanel sell slowly but hold price | Gain: clear targets | Chase supply in fast-selling, shrinking segments; for Hermès and Chanel, accept slower sales because markdowns are low. **[from 05]** add price momentum to complete the 2×2 |
-| **TRR merchandising and finance** | Markdowns are rising across the biggest handbag brands, which lowers revenue per item and TRR's commission | Lose if the trend continues | Track markdown share as a KPI (key performance indicator) next to volume; find out whether the rise is demand, supply or policy (needs Step 7 data) |
+| **TRR sourcing / sales reps** | Fast-selling contemporary handbag brands (Clare V, Tumi, Fendi, vintage YSL: 29–36 days, 42–53% sold within 30 days) are shrinking in supply (−5% to −19% YoY). Hermès and Chanel sell slowly but hold price | Gain: clear targets | Chase supply in fast-selling, shrinking segments; for Hermès and Chanel, accept slower sales because markdowns are low. The 2×2 (notebook 07) sharpens this: **Source aggressively** is led by Gucci, Christian Louboutin, Prada, Jimmy Choo and Manolo Blahnik shoes (price outpacing shoes, 3–13 days faster than the shoes median) and includes vintage YSL handbags (+6.4% vs handbags). Hermès, Chanel and Louis Vuitton handbags are **Source selectively**. Among the fast handbag brands, Tumi is a **Volume play** (price −11.5% vs handbags) and Clare V has no clear price signal, so speed alone isn't a reason to chase them |
+| **TRR merchandising and finance** | Markdowns are rising across the biggest handbag brands, which lowers revenue per item and TRR's commission | Lose if the trend continues | Track markdown share as a KPI (key performance indicator) next to volume; find out whether the rise is demand, supply or policy (needs Step 7 data). Notebook 07: the median markdown share is 28–31% in every quadrant and rose about 5–7 points in the last six months in all of them, so it's broad, not confined to weak segments |
 | **Buyers** | More of what sells, priced more consistently; fewer deep discounts if intake prices improve | Mixed: fewer bargains, better availability | Keep a clearly labelled markdown channel for bargain hunters |
-| **Luxury brands** | Resale value signals brand strength; Hermès holds price with few markdowns | Hermès-like brands gain; brands with fast discounting lose image | **[from 05]** name brands gaining and losing resale value |
-| **Investors** | Markdown share and sell speed drive revenue per item; the forward-looking story is margin, not volume | Depends on the markdown trend | Report markdown share and days on market alongside GMV (gross merchandise value) |
+| **Luxury brands** | Resale value signals brand strength; Hermès holds price with few markdowns | Hermès-like brands gain; brands with fast discounting lose image | Gaining resale value against their category (notebook 05): Christian Louboutin shoes +9.8%, Chanel handbags +9.1%, Manolo Blahnik shoes +8.8%, Hermès handbags +7.4%. Losing: Coach handbags −16.6%, Kate Spade handbags −10.8%, Stuart Weitzman shoes −10.5% |
+| **Investors** | Markdown share and sell speed drive revenue per item; the forward-looking story is margin, not volume | Depends on the markdown trend | Report markdown share and days on market alongside GMV (gross merchandise value). The slow-selling, price-outpacing **Source selectively** segments are 22% of the scorecard's sales but 47% of its GMV (notebook 07), so GMV depends on a few luxury handbag segments |
 | **Analysts (us)** | Dates are crawl dates; markdowns are a lower bound; only sold items are seen; the overall price trend depends on the start date (+4.0% a year with Feb–Jun 2025, −1.1% without) | — | State these limits on the data slide; make no overall price-trend claim |
 
 ### Ethics check (S4 p48–53)
