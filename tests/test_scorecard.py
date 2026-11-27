@@ -42,7 +42,7 @@ def make_momentum(rows):
 
 
 def make_sell(rows, level="brand_category"):
-    """rows: (brand, category, sales, median_dom)."""
+    """rows: (brand, category, sales, median_dom[, share_sold_30d])."""
     return pd.DataFrame(
         [
             {
@@ -51,11 +51,13 @@ def make_sell(rows, level="brand_category"):
                 "category_2": c,
                 "subcategory": None,
                 "sales": s,
-                "median_dom": d,
+                "median_dom": r[3],
+                "share_sold_30d": r[4] if len(r) > 4 else 0.3,
                 "sales_recent": 2,
                 "markdown_share": 0.2,
             }
-            for b, c, s, d in rows
+            for r in rows
+            for b, c, s in [r[:3]]
         ]
     )
 
@@ -74,9 +76,9 @@ def inputs():
     )
     sell = make_sell(
         [
-            ("a", "bags", 1000, 30),
-            ("b", "bags", 900, 50),
-            ("c", "bags", 800, 40),
+            ("a", "bags", 1000, 30, 0.5),
+            ("b", "bags", 900, 50, 0.2),
+            ("c", "bags", 800, 40, 0.3),  # tied on DOM and on share -> slow
             ("d", "shoes", 700, 40),
             ("e", "shoes", 600, 60),
             ("f", "shoes", 500, 55),
@@ -142,6 +144,28 @@ def test_dom_vs_category_strictly_below_is_fast():
     assert out["dom_vs_category"].tolist() == [-10, 0, 10, -5, 5]
     assert out["speed"].tolist() == ["fast", "slow", "slow", "fast", "slow"]
     assert out["at_category_median"].tolist() == [False, True, False, False, False]
+    assert not out["speed_by_tiebreak"].any()
+
+
+def test_dom_tie_broken_by_share_sold_30d():
+    dom = pd.Series([30.0, 40.0, 50.0, 10.0, 20.0, 30.0])
+    cat = pd.Series(["x", "x", "x", "y", "y", "y"])
+    share = pd.Series([0.5, 0.6, 0.1, 0.5, 0.2, 0.4])  # medians: x 0.5, y 0.4
+    out = dom_vs_category(dom, cat, share)
+    assert out["at_category_median"].tolist() == [False, True, False, False, True, False]
+    # x: tied segment sells more within 30 days than its category -> fast
+    # y: tied segment sells less within 30 days than its category -> slow
+    assert out["speed"].tolist() == ["fast", "fast", "slow", "fast", "slow", "slow"]
+    assert out["speed_by_tiebreak"].tolist() == [False, True, False, False, True, False]
+    assert out["share_30d_vs_category"].round(2).tolist() == [0.0, 0.1, -0.4, 0.1, -0.2, 0.0]
+
+
+def test_dom_tie_with_equal_share_counts_as_slow():
+    dom = pd.Series([30.0, 40.0, 50.0])
+    cat = pd.Series(["x", "x", "x"])
+    share = pd.Series([0.5, 0.3, 0.1])  # tied segment is also at the share median
+    out = dom_vs_category(dom, cat, share)
+    assert out["speed"].tolist() == ["fast", "slow", "slow"]
 
 
 def test_price_signal_requires_available_and_not_in_line():

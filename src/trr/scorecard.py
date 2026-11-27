@@ -14,8 +14,13 @@ Rules
   ``momentum_available`` is true and ``direction`` is ``outpacing`` or ``lagging``
   (its 95% band excludes 0). Everything else is "No clear price signal".
 - **y, speed:** ``median_dom`` minus the median of ``median_dom`` across the scored
-  segments in the same ``category_2``. **Fast** means strictly below the category median;
-  a segment exactly at the median counts as slow (flagged ``at_category_median``).
+  segments in the same ``category_2``. **Fast** means below the category median, **slow**
+  above it.
+- **Tie-break:** median DOM is a whole number of days, so a segment can sit exactly at
+  its category median (flagged ``at_category_median``). Such a segment is fast if its
+  ``share_sold_30d`` is above the median ``share_sold_30d`` of the scored segments in
+  its category, and slow if below. If that ties too (or is missing), it counts as slow.
+  ``speed_by_tiebreak`` marks the segments decided this way.
 - **Quadrants:** outpacing + fast = Source aggressively; outpacing + slow = Source
   selectively; lagging + fast = Volume play; lagging + slow = Deprioritize.
 
@@ -147,19 +152,30 @@ def price_signal(direction: pd.Series, available: pd.Series) -> pd.Series:
 # --------------------------------------------------------------------- speed axis
 
 
-def dom_vs_category(median_dom: pd.Series, category: pd.Series) -> pd.DataFrame:
-    """Segment median DOM minus the median of segment medians in its category."""
+def dom_vs_category(
+    median_dom: pd.Series, category: pd.Series, share_sold_30d: pd.Series | None = None
+) -> pd.DataFrame:
+    """Segment median DOM minus the median of segment medians in its category, and speed.
+
+    Fast = below the category median DOM, slow = above. A segment exactly at the median
+    is broken by ``share_sold_30d`` against its category's median share (higher = fast,
+    lower = slow); without ``share_sold_30d``, or if that ties too, it counts as slow.
+    """
     cat_median = median_dom.groupby(category).transform("median")
     rel = median_dom - cat_median
-    return pd.DataFrame(
-        {
-            "dom_category_median": cat_median,
-            "dom_vs_category": rel,
-            "speed": np.where(rel < 0, "fast", np.where(rel.notna(), "slow", None)),
-            "at_category_median": rel == 0,
-        },
-        index=median_dom.index,
-    )
+    tied = rel == 0
+    fast = rel < 0
+    out = {"dom_category_median": cat_median, "dom_vs_category": rel}
+    if share_sold_30d is not None:
+        share_median = share_sold_30d.groupby(category).transform("median")
+        tie_fast = tied & (share_sold_30d > share_median)
+        fast = fast | tie_fast
+        out["share_30d_category_median"] = share_median
+        out["share_30d_vs_category"] = share_sold_30d - share_median
+    out["speed"] = np.where(fast, "fast", np.where(rel.notna(), "slow", None))
+    out["at_category_median"] = tied
+    out["speed_by_tiebreak"] = tied & (share_sold_30d is not None)
+    return pd.DataFrame(out, index=median_dom.index)
 
 
 # ---------------------------------------------------------------------- quadrants
@@ -176,7 +192,7 @@ def assign_quadrant(signal: pd.Series, speed: pd.Series) -> pd.Series:
 def build_scorecard(joined: pd.DataFrame) -> pd.DataFrame:
     """Add speed, price signal, quadrant and the broken-window robustness columns."""
     out = joined.copy()
-    out = out.join(dom_vs_category(out["median_dom"], out["category_2"]))
+    out = out.join(dom_vs_category(out["median_dom"], out["category_2"], out["share_sold_30d"]))
     out["price_signal"] = price_signal(out["direction"], out["momentum_available"])
     out["quadrant"] = assign_quadrant(out["price_signal"], out["speed"])
 
