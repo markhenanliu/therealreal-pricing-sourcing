@@ -75,28 +75,17 @@ pytest
    pip install -e ".[dev]"
    ```
 
-3. Run the notebooks in order. Each one reads the previous ones' outputs from `data/` (see [notebooks/README.md](notebooks/README.md)):
+3. Run everything with one command, about 11 minutes on a laptop:
 
    ```bash
-   RUN="jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1"
-   $RUN notebooks/02_data_quality.ipynb       # clean table + broken window
-   $RUN notebooks/03_title_features.ipynb     # brands and title attributes
-   $RUN notebooks/04_hedonic_model.ipynb      # slow: pricing models on 2.6M training sales
-   $RUN notebooks/05_price_indices.ipynb      # slowest: 496 segment fits x 200 bootstrap refits
-   $RUN notebooks/06_sell_metrics.ipynb       # days on market and markdowns
-   $RUN notebooks/07_sourcing_scorecard.ipynb # scorecard, needs 05 and 06
-   $RUN notebooks/01_exploration.ipynb        # optional, needs 02
+   bash scripts/run_all.sh
    ```
 
-   - **Slow steps:** 05 refits each segment 200 times for its bootstrap bands (`N_BOOT` in `src/trr/indices.py`). 04 fits OLS, a TF-IDF Ridge model and boosted trees on the full training set. The other notebooks are much faster.
-   - On a fresh run, 05's optional join check against 06 is skipped because 06 hasn't run yet. Rerun 05 after 06 to include it.
-   - `--inplace` writes outputs into the notebooks. The pre-commit hook (`nbstripout`) strips them on commit.
-
-4. Run the tests:
-
-   ```bash
-   pytest
-   ```
+   It runs the notebooks in dependency order (02 → 03 → 06 → 04 → 05 → 07 → 01) and then the tests, and stops at the first failure.
+   - **Outputs:** tables go to `data/interim/` and `data/processed/`, summary tables and figures to `reports/`. Executed copies of the notebooks, with their outputs, go to `build/notebooks/` (not in git); the notebooks in `notebooks/` stay unchanged.
+   - **Slow steps:** 04 fits OLS, a TF-IDF Ridge model and boosted trees on 2.6M training sales (about 5 minutes). 05 refits each of 496 segments 200 times for its bootstrap bands (about 2.5 minutes; `N_BOOT` in `src/trr/indices.py`).
+   - **Figures:** rerunning rewrites the PNGs in `reports/figures/`. Git shows them as changed even when the numbers are identical.
+   - **One notebook at a time:** `jupyter nbconvert --to notebook --execute --output-dir build/notebooks notebooks/<name>.ipynb`, in the order above (each reads earlier notebooks' outputs; see [notebooks/README.md](notebooks/README.md)).
 
 ## Documentation
 
@@ -114,9 +103,10 @@ pytest
 │   ├── PROPOSAL.md        # plan, data findings, work split, decision log
 │   └── data_dictionary.md # columns, derived fields, known issues
 ├── notebooks/             # numbered analysis notebooks 01–07 (see notebooks/README.md)
-├── reports/figures/       # charts exported for the deck
-├── src/trr/               # reusable code: paths, loading, cleaning, plotting
-├── tests/                 # pytest checks on loading and cleaning
+├── reports/               # summary tables (CSV) and figures/ exported for the deck
+├── scripts/run_all.sh     # reproduce everything: notebooks 01–07, then the tests
+├── src/trr/               # reusable code: loading, cleaning, features, sell metrics, pricing, indices, scorecard
+├── tests/                 # pytest checks: cleaning, features, sell metrics, pricing, indices, scorecard
 ├── environment.yml        # conda environment
 └── pyproject.toml         # package metadata, dependencies, ruff and pytest config
 ```

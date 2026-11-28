@@ -1,6 +1,6 @@
 # Notebooks
 
-Numbered by step. Run order is **02 → 03 → 04 → 05 → 06 → 07**; 01 is optional and needs 02's output. Each notebook reads from `data/` and writes tables to `data/interim/` or `data/processed/` (never `data/raw/`), small summary tables to `reports/`, and charts to `reports/figures/`.
+Numbered by step. `bash scripts/run_all.sh` runs them all in this order: **02 → 03 → 06 → 04 → 05 → 07 → 01** (06 before 05 so that 05's join check against 06 runs; 01 needs 02's output). Each notebook reads from `data/` and writes tables to `data/interim/` or `data/processed/` (never `data/raw/`), small summary tables to `reports/`, and charts to `reports/figures/`.
 
 | # | Notebook | Step | Track | Reads | Writes |
 |---|---|---|---|---|---|
