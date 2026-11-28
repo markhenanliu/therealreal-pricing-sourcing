@@ -174,3 +174,57 @@ def test_exotic_prints_are_not_exotic_skins():
     out = extract_title_features(df)
     assert out["material"].tolist() == ["exotic_look", "exotic_look", "exotic"]
     assert out["is_exotic"].tolist() == [False, False, True]
+
+
+def _features(rows):
+    df = pd.DataFrame(rows, columns=["title", "category_1", "category_2", "brand_family"])
+    return extract_title_features(df)
+
+
+def test_lace_up_is_a_closure_not_lace():
+    out = _features(
+        [
+            ("Leather Lace-Up Boots", "women", "shoes", "x"),
+            ("Lace Slingback Pumps", "women", "shoes", "x"),
+        ]
+    )
+    assert out["material"].tolist() == ["leather", "textile"]
+
+
+def test_monogram_with_a_leather_word_is_leather():
+    out = _features(
+        [
+            ("LV Monogram Leather Loafers", "women", "shoes", "louis-vuitton"),
+            ("Lambskin Monogram Sade Bag", "women", "handbags", "saint-laurent"),
+            ("LV Monogram Neverfull MM", "women", "handbags", "louis-vuitton"),
+            ("GG Canvas Monogram GG Leather Tote", "women", "handbags", "gucci"),
+        ]
+    )
+    assert out["material"].tolist() == ["leather", "leather", "canvas", "canvas"]
+
+
+def test_goyard_st_louis_with_a_full_stop():
+    out = _features(
+        [
+            ("Goyardine St.Louis PM", "women", "handbags", "goyard"),
+            ("Goyardine St. Louis GM", "women", "handbags", "goyard"),
+            ("Saint Louis Tote", "women", "handbags", "goyard"),
+        ]
+    )
+    assert (out["model"] == "goyard_st_louis").all()
+
+
+def test_model_numbers_are_not_years():
+    out = _features(
+        [
+            ("Re-Edition 2005 Shoulder Bag", "women", "handbags", "prada"),
+            ("Re-Edition 1978 Mini Bag 2024", "women", "handbags", "prada"),
+            ("Jackie 1961 Small Hobo", "women", "handbags", "gucci"),
+            ("Tennis 1977 Sneakers", "women", "shoes", "gucci"),
+            ("2014 Interlocking CC Logo Flap Bag", "women", "handbags", "chanel"),
+        ]
+    )
+    assert pd.isna(out["year"].iloc[0])
+    assert out["year"].iloc[1] == 2024
+    assert out["year"].iloc[2:4].isna().all()
+    assert out["year"].iloc[4] == 2014

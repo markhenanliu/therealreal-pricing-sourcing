@@ -41,7 +41,7 @@ One row per clean `listing_id` (3,200,268). Join onto the clean table with `on="
 | `brand_recovered` | `brand_clean` after slug recovery (see `brand_clean` above) |
 | `brand_source`, `brand_family` | As defined above |
 | `model` | Named model or line, e.g. `hermes_birkin`, `chanel_classic_flap`, `lv_neverfull`, `cartier_love`. 77 handbag models across 13 houses, 6 shoe lines, 6 jewelry houses; `other` when none matches; `n/a` outside those categories |
-| `material` | Handbags and shoes: `exotic`, `exotic_look` (prints or embossing of exotic skins), `patent`, `suede`, `canvas` (incl. coated monogram canvas), `nylon`, `textile`, else `leather` (also when nothing is stated); `n/a` for jewelry |
+| `material` | Handbags and shoes: `exotic`, `exotic_look` (prints or embossing of exotic skins), `patent`, `suede`, `canvas` (incl. coated monogram canvas; "Monogram" with a leather word and no canvas word counts as leather), `nylon`, `textile` ("Lace-Up" is a closure, not lace), else `leather` (also when nothing is stated); `n/a` for jewelry |
 | `is_exotic` | `material == "exotic"` |
 | `size_word` | Handbags: `nano_micro`, `mini`, `small`, `medium`, `large`, `jumbo_maxi` (LV PM/MM/GM/BB mapped in), else `none`; `n/a` otherwise |
 | `metal` | Jewelry: `platinum`, `gold_19k_24k`, `gold_18k`, `gold_14k`, `gold_10k_or_less`, else `none`; `n/a` otherwise |
@@ -50,7 +50,7 @@ One row per clean `listing_id` (3,200,268). Join onto the clean table with `on="
 | `is_lab_grown` | Jewelry title says lab-grown or lab-created |
 | `shoe_embellished`, `shoe_studded`, `shoe_printed`, `shoe_glitter_metallic` | Shoe title details |
 | `is_vintage`, `has_tags` | Title says "vintage"; "w/ tags" |
-| `year`, `year_bucket` | 4-digit year in the title (model names like "Horsebit 1955" excluded); bucket `pre_2000`, `y2000_2014`, `y2015_2019`, `y2020_plus`, else `none` |
+| `year`, `year_bucket` | 4-digit year in the title (model names excluded: Gucci Horsebit 1955, Jackie 1961, 1973, Tennis 1977; Prada Re-Edition 1978–2005; Coach 1941; Bottega Veneta Lauren 1980); bucket `pre_2000`, `y2000_2014`, `y2015_2019`, `y2020_plus`, else `none` |
 | `tf_*` | Model-ready numeric columns: one 0/1 indicator per non-reference level with ≥ 200 rows, the flags as 0/1, and `tf_log_carat = log(1 + carat_weight)`. References: model `other`, material `leather`, size `none`, metal `none`, stone `none`, year `none`. Pass `feature_cols=[c for c in df if c.startswith("tf_")]` to `HedonicOLS` |
 
 ## Sell metrics: `data/processed/sell_metrics_*.parquet` (notebook 06)
