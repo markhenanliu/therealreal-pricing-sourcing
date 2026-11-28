@@ -121,7 +121,8 @@ MODELS: list[tuple[str, str, str, str]] = [
     ("handbags", "celine", "celine_phantom", r"\bphantom\b"),
     ("handbags", "celine", "celine_trapeze", r"\btrapeze\b"),
     ("handbags", "celine", "celine_triomphe", r"\btriomphe\b"),
-    ("handbags", "goyard", "goyard_st_louis", r"\bst louis\b|\bsaint louis\b"),
+    # Titles write "St.Louis" or "St. Louis"; normalize_title keeps the full stop.
+    ("handbags", "goyard", "goyard_st_louis", r"\bst\.? ?louis\b|\bsaint louis\b"),
     ("handbags", "goyard", "goyard_artois", r"\bartois\b"),
     ("handbags", "goyard", "goyard_anjou", r"\banjou\b"),
     ("handbags", "loewe", "loewe_puzzle", r"\bpuzzle\b"),
@@ -168,6 +169,13 @@ MATERIALS: list[tuple[str, str]] = [
     ("exotic", rf"\b{EXOTIC_WORDS}\b"),
     ("patent", r"\bpatent\b|\bvernis\b"),
     ("suede", r"\bsuede\b|\bnubuck\b"),
+    # "LV Monogram Leather Loafers", "Lambskin Monogram Sade": monogram names the logo,
+    # the material is leather. Only when no canvas word is present.
+    (
+        "leather",
+        r"^(?!.*\b(?:canvas|toile|coated|gg supreme|damier)\b)(?=.*\bmonogram\b)"
+        r".*\b(?:leather|lambskin|calfskin|empreinte|grain de poudre|matelasse|caviar)\b",
+    ),
     (
         "canvas",
         r"\b(?:canvas|monogram|damier|gg supreme|toile|goyardine|zucca|zucchino|oblique)\b",
@@ -175,7 +183,9 @@ MATERIALS: list[tuple[str, str]] = [
     ("nylon", r"\bnylon\b|\btessuto\b"),
     (
         "textile",
-        r"\b(?:satin|tweed|denim|raffia|straw|velvet|jacquard|lace|mesh|knit|wool|silk|felt|shearling)\b",
+        # "lace" but not "Lace-Up" (normalized to "lace up"), a closure, not a fabric.
+        r"\b(?:satin|tweed|denim|raffia|straw|velvet|jacquard|lace(?! up\b)|mesh|knit|wool|silk"
+        r"|felt|shearling)\b",
     ),
     (
         "leather",
@@ -232,8 +242,14 @@ YEAR_BUCKETS = (
     (3000, "y2020_plus"),
 )
 
-# Phrases with 4-digit numbers that are model names, not years.
-NOT_YEARS = r"horsebit 1955|coach 1941|\b1941\b|\b1955\b|\b1947\b"
+# Phrases with 4-digit numbers that are model names, not years: Gucci Horsebit 1955,
+# Bamboo 1947, Jackie 1961, Gucci 1973, Tennis 1977, Sylvie 1969; Coach 1941; Prada
+# Re-Edition 1978/1995/2000/2005; Bottega Veneta Lauren 1980. Removed before the year
+# is read, so "Re-Edition 2005 Mini 2023" gives 2023.
+NOT_YEARS = (
+    r"horsebit 1955|coach 1941|\b1941\b|\b1955\b|\b1947\b|\b1961\b|\b1973\b"
+    r"|tennis 1977|sylvie 1969|lauren 1980|re edition (?:19|20)\d\d"
+)
 
 
 # --------------------------------------------------------------------------- helpers
