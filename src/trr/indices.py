@@ -32,11 +32,16 @@ import pandas as pd
 import scipy.linalg as sla
 from sklearn.linear_model import LinearRegression
 
+from trr.config import BROKEN_WINDOW
 from trr.pricing import OTHER_BRAND, _indicator, _numeric_block
 
 BASE_MONTH = "2025-03"
 SENSITIVITY_BASE_MONTH = "2025-07"
 PARTIAL_MONTHS = ("2025-02", "2026-10")
+# Months that overlap the broken crawl window (18 Feb – 3 Apr 2026): Feb, Mar, Apr 2026.
+BROKEN_WINDOW_MONTHS = tuple(
+    str(p) for p in pd.period_range(BROKEN_WINDOW[0], BROKEN_WINDOW[1], freq="M")
+)
 PRIOR_WINDOW = ("2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03")
 RECENT_WINDOW = ("2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09")
 
@@ -261,6 +266,21 @@ def category_month_effects(
     return effects
 
 
+def category_change_excl_broken_window(
+    cat: pd.DataFrame, feature_cols: list[str], **kwargs
+) -> float:
+    """Category window change (log) refitted without broken-window sales.
+
+    The baseline for reading ``momentum_excl_broken_window`` against its category: both
+    drop the same sales and average the window months they have left (March 2026 has
+    none). Subtracting the full-fit category change instead mixes two fits. ``kwargs``
+    go to :func:`category_month_effects`.
+    """
+    kept = cat.loc[~cat["in_broken_window"].to_numpy()]
+    effects = category_month_effects(kept, feature_cols, **kwargs)
+    return float(window_change(effects.to_numpy(), list(effects.index), require_all=False))
+
+
 # ----------------------------------------------------------------- index + momentum
 
 
@@ -333,13 +353,15 @@ def segment_index_table(
     out["sales"] = out["sales"].fillna(0).astype(int)
     base_median = stats["median"].get(BASE_MONTH, np.nan)
     out["naive_median_index"] = 100 * out.pop("median") / base_median
+    # First match wins: a broken-window month is flagged as such even when it is also thin.
     out["quality_flag"] = np.select(
         [
             out["index"].isna(),
             out.index.isin(PARTIAL_MONTHS),
+            out.index.isin(BROKEN_WINDOW_MONTHS),
             out["sales"] < THIN_MONTH_SALES,
         ],
-        ["unavailable", "partial", "thin"],
+        ["unavailable", "partial", "broken_window", "thin"],
         default="ok",
     )
     return out.reset_index()
