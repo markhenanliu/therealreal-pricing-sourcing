@@ -26,12 +26,15 @@ Rules
 
 Robustness
 ----------
-``momentum_excl_broken_window`` is a raw (not category-relative) change. The category's
-own log change is recovered from the file as ``log1p(momentum) - log1p(momentum_vs_category)``,
-which is constant within a category. Subtracting it puts the broken-window refit on
-the same vs-category scale (as notebook 05 does). The refit has no bootstrap band, so
-the robustness check re-classifies only segments that had a signal, by the sign of
-the refitted vs-category momentum.
+``momentum_excl_broken_window`` is a raw (not category-relative) change from a segment
+refit without the broken-window sales. It is put on the vs-category scale by
+subtracting ``category_change_excl_broken_window``: the category's change refitted
+without the same sales (notebook 05, ``trr.indices.category_change_excl_broken_window``).
+Both sides then drop the same sales and average the same window months. Subtracting the
+full-fit category change instead would mix two fits: dropping the window moves the
+category too (handbags −6.1% → −4.7%, shoes −8.4% → −7.4%), which would shift every
+segment in it. The refit has no bootstrap band, so the robustness check re-classifies
+only segments that had a signal, by the sign of the refitted vs-category momentum.
 """
 
 from __future__ import annotations
@@ -136,6 +139,24 @@ def category_log_change(momentum: pd.DataFrame, tol: float = 1e-6) -> pd.Series:
     return by_cat.mean().rename("category_log_change")
 
 
+def category_log_change_excl_broken_window(momentum: pd.DataFrame, tol: float = 1e-6) -> pd.Series:
+    """Each category's log change refitted without broken-window sales, from notebook 05.
+
+    Read from ``category_change_excl_broken_window`` (a percentage change, constant
+    within a category). Raises ``KeyError`` if the column is missing (notebook 05 older
+    than PR #12) and ``ValueError`` if it is not constant within a category.
+    """
+    col = "category_change_excl_broken_window"
+    if col not in momentum.columns:
+        raise KeyError(f"{col} missing from the momentum file; re-run notebook 05")
+    ok = momentum.dropna(subset=[col])
+    by_cat = np.log1p(ok[col]).groupby(ok["category_2"])
+    spread = by_cat.max() - by_cat.min()
+    if (spread > tol).any():
+        raise ValueError(f"{col} not constant: {spread[spread > tol].to_dict()}")
+    return by_cat.mean().rename("category_log_change_excl_broken_window")
+
+
 def relative_to_category(
     raw_momentum: pd.Series, category: pd.Series, category_change: pd.Series
 ) -> pd.Series:
@@ -196,9 +217,10 @@ def build_scorecard(joined: pd.DataFrame) -> pd.DataFrame:
     out["price_signal"] = price_signal(out["direction"], out["momentum_available"])
     out["quadrant"] = assign_quadrant(out["price_signal"], out["speed"])
 
-    cat_change = category_log_change(out)
+    # Refit minus the category refitted without the same sales (not the full-fit change).
+    excl_cat_change = category_log_change_excl_broken_window(out)
     out["momentum_excl_vs_category"] = relative_to_category(
-        out["momentum_excl_broken_window"], out["category_2"], cat_change
+        out["momentum_excl_broken_window"], out["category_2"], excl_cat_change
     )
     excl_sign = np.sign(out["momentum_excl_vs_category"])
     excl_signal = pd.Series(

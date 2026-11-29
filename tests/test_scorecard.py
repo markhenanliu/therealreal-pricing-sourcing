@@ -8,6 +8,7 @@ from trr.scorecard import (
     assign_quadrant,
     build_scorecard,
     category_log_change,
+    category_log_change_excl_broken_window,
     dom_vs_category,
     join_inputs,
     price_signal,
@@ -19,20 +20,28 @@ from trr.scorecard import (
 )
 
 CAT_CHANGE = {"bags": np.log(0.95), "shoes": np.log(1.02)}
+# Category change refitted without the broken window: deliberately different from the
+# full fit, so a test using the wrong baseline gets different vs-category values.
+CAT_CHANGE_EXCL = {"bags": np.log(0.97), "shoes": np.log(1.00)}
 
 
 def make_momentum(rows):
-    """rows: (brand, category, vs_cat, excl_vs_cat, direction, available)."""
+    """rows: (brand, category, vs_cat, excl_vs_cat, direction, available).
+
+    ``excl_vs_cat`` is the broken-window refit relative to the category refitted the
+    same way (``CAT_CHANGE_EXCL``), as notebook 05 defines it.
+    """
     out = []
     for brand, cat, vs, excl, direction, avail in rows:
-        c = CAT_CHANGE[cat]
+        c, c_excl = CAT_CHANGE[cat], CAT_CHANGE_EXCL[cat]
         out.append(
             {
                 "brand_family": brand,
                 "category_2": cat,
                 "momentum": np.expm1(np.log1p(vs) + c),
                 "momentum_vs_category": vs,
-                "momentum_excl_broken_window": np.expm1(np.log1p(excl) + c),
+                "momentum_excl_broken_window": np.expm1(np.log1p(excl) + c_excl),
+                "category_change_excl_broken_window": np.expm1(c_excl),
                 "direction": direction,
                 "momentum_available": avail,
                 "sales_recent": 1,
@@ -205,6 +214,37 @@ def test_build_scorecard_and_robustness(inputs):
     assert rob["kept_share"] == pytest.approx(0.75)
     assert rob["kept_share_of_sales"] == pytest.approx((1000 + 800 + 700) / 3400)
     assert rob["moved"]["brand_family"].tolist() == ["b"]
+
+
+def test_robustness_uses_excl_window_category_baseline(inputs):
+    """The refit is read against the category refitted without the window, not the full fit."""
+    momentum, sell = inputs
+    joined, _ = join_inputs(momentum, sell)
+    sc = build_scorecard(joined).set_index("brand_family")
+    # Old (mixed-fit) method: subtract the full-fit category change instead.
+    mixed = relative_to_category(
+        sc["momentum_excl_broken_window"], sc["category_2"], category_log_change(sc.reset_index())
+    )
+    np.testing.assert_allclose(mixed["a"], np.expm1(np.log(1.08) + np.log(0.97 / 0.95)))
+    assert not np.allclose(
+        mixed.loc[list("abcde")], sc.loc[list("abcde"), "momentum_excl_vs_category"]
+    )
+    # b is +2.0% vs the full fit but -1.0% vs the refitted category: only the latter flips it.
+    assert mixed["b"] > 0 and sc.loc["b", "momentum_excl_vs_category"] < 0
+
+
+def test_category_log_change_excl_broken_window_reads_and_validates(inputs):
+    momentum, _ = inputs
+    cc = category_log_change_excl_broken_window(momentum)
+    assert cc.to_dict() == pytest.approx(CAT_CHANGE_EXCL)
+    with pytest.raises(KeyError, match="re-run notebook 05"):
+        category_log_change_excl_broken_window(
+            momentum.drop(columns="category_change_excl_broken_window")
+        )
+    bad = momentum.copy()
+    bad.loc[0, "category_change_excl_broken_window"] += 0.01
+    with pytest.raises(ValueError, match="not constant"):
+        category_log_change_excl_broken_window(bad)
 
 
 def test_segment_gmv():
