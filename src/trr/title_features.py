@@ -153,7 +153,9 @@ MODELS: list[tuple[str, str, str, str]] = [
     ("jewelry", "david-yurman", "dy_albion", r"\balbion\b"),
     ("jewelry", "david-yurman", "dy_cable", r"\bcable\b"),
     ("jewelry", "hermes", "hermes_clic_h", r"\bclic\b"),
-    ("jewelry", "hermes", "hermes_kelly", r"\bkelly\b"),
+    # Own label: sharing "hermes_kelly" with the bag rule would give Kelly bags and
+    # Kelly bracelets one shared price ratio.
+    ("jewelry", "hermes", "hermes_kelly_jewelry", r"\bkelly\b"),
     ("jewelry", "bvlgari", "bvlgari_serpenti", r"\bserpenti\b"),
     ("jewelry", "bvlgari", "bvlgari_b_zero1", r"\bb\.? ?zero ?1\b"),
 ]

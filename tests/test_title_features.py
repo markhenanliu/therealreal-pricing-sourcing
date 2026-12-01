@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 
 from trr.title_features import (
+    MODELS,
     NA,
     build_title_features,
     extract_title_features,
@@ -228,3 +229,20 @@ def test_model_numbers_are_not_years():
     assert out["year"].iloc[1] == 2024
     assert out["year"].iloc[2:4].isna().all()
     assert out["year"].iloc[4] == 2014
+
+
+def test_model_labels_are_unique_per_scope():
+    # A label shared across scopes becomes one tf_ column, so a bag and a bracelet
+    # would get the same price ratio.
+    labels = [label for _, _, label, _ in MODELS]
+    assert len(labels) == len(set(labels))
+
+
+def test_hermes_kelly_bag_and_jewelry_are_separate():
+    out = _features(
+        [
+            ("Togo Kelly 28", "women", "handbags", "hermes"),
+            ("Kelly Double Tour Wrap Bracelet", "jewelry", "bracelets", "hermes"),
+        ]
+    )
+    assert out["model"].tolist() == ["hermes_kelly", "hermes_kelly_jewelry"]

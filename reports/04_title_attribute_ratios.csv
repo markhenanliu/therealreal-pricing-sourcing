@@ -1,16 +1,17 @@
 attribute,tf_column,price_ratio,training_rows
-'Vintage' in title,tf_is_vintage,0.7845294428515021,96243
-Exotic-look print or embossing,tf_material_exotic_look,0.7984209553589778,8921
-Lab-grown stone,tf_is_lab_grown,1.192692621477234,14978
-Exotic skin (vs leather),tf_material_exotic,1.2077918180589826,17454
-'Mini' in title,tf_size_word_mini,1.2682692755088307,30105
-1 carat (vs none),tf_log_carat,1.4629999207382263,50360
-Chanel Classic Flap (vs other Chanel bags),tf_model_chanel_classic_flap,1.7587035597654395,6992
-'With tags' (new),tf_has_tags,1.765057035962588,51428
-Diamond named,tf_main_stone_diamond,1.8174148688065652,114435
-14K gold,tf_metal_gold_14k,2.169926660258681,135164
-Louis Vuitton Capucines,tf_model_lv_capucines,2.756322652297506,847
-Hermès Kelly,tf_model_hermes_kelly,3.2755909132558374,3981
-Platinum (jewelry),tf_metal_platinum,3.8312245239119265,7843
-18K gold,tf_metal_gold_18k,4.0368542255526805,70852
-Hermès Birkin (vs other Hermès bags),tf_model_hermes_birkin,5.5393259079236605,3361
+'Vintage' in title,tf_is_vintage,0.7844657561391223,96243
+Exotic-look print or embossing,tf_material_exotic_look,0.7986280564499361,8921
+Hermès Kelly (jewelry),tf_model_hermes_kelly_jewelry,1.1343629317930384,1186
+Lab-grown stone,tf_is_lab_grown,1.1922711854503913,14978
+Exotic skin (vs leather),tf_material_exotic,1.202954336773038,17454
+'Mini' in title,tf_size_word_mini,1.2667009181376498,30105
+1 carat (vs none),tf_log_carat,1.4626780338777228,50360
+Chanel Classic Flap (vs other Chanel bags),tf_model_chanel_classic_flap,1.7569149698485815,6992
+'With tags' (new),tf_has_tags,1.7647843641173067,51428
+Diamond named,tf_main_stone_diamond,1.8211109262772462,114435
+14K gold,tf_metal_gold_14k,2.1754058446729814,135164
+Louis Vuitton Capucines,tf_model_lv_capucines,2.763426474370333,847
+Platinum (jewelry),tf_metal_platinum,3.8376394626052375,7843
+18K gold,tf_metal_gold_18k,4.053543053538225,70852
+Hermès Kelly (bag),tf_model_hermes_kelly,7.86479168241948,2795
+Hermès Birkin (bag),tf_model_hermes_birkin,9.637129851747893,3361
