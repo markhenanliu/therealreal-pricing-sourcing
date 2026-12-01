@@ -6,24 +6,24 @@ $500-1k,Median baseline,-16.508538899430736
 $1k-2.5k,Median baseline,-41.7228191586232
 $2.5k-5k,Median baseline,-52.56829316088576
 $5k+,Median baseline,-62.55
-<$100,OLS + title attributes,79.44411489456142
-$100-250,OLS + title attributes,19.423695607902182
-$250-500,OLS + title attributes,-0.733027507349393
-$500-1k,OLS + title attributes,-9.69575624208192
-$1k-2.5k,OLS + title attributes,-22.30540569782713
-$2.5k-5k,OLS + title attributes,-33.26796966752196
-$5k+,OLS + title attributes,-43.92792002203609
-<$100,Title Ridge (benchmark),75.255369156126
-$100-250,Title Ridge (benchmark),17.226040863947244
-$250-500,Title Ridge (benchmark),0.7332789151446972
-$500-1k,Title Ridge (benchmark),-6.336064699317223
-$1k-2.5k,Title Ridge (benchmark),-14.116753472222221
-$2.5k-5k,Title Ridge (benchmark),-26.603098166577443
-$5k+,Title Ridge (benchmark),-36.40134502704327
-<$100,Boosted trees (challenger),56.65799081677707
-$100-250,Boosted trees (challenger),9.473131172464822
-$250-500,Boosted trees (challenger),-5.869787125605274
-$500-1k,Boosted trees (challenger),-13.483312298724904
-$1k-2.5k,Boosted trees (challenger),-19.73068542246501
-$2.5k-5k,Boosted trees (challenger),-25.788791425549373
-$5k+,Boosted trees (challenger),-31.068741643405957
+<$100,OLS + title attributes,79.4317987230089
+$100-250,OLS + title attributes,19.4798333304269
+$250-500,OLS + title attributes,-0.6005651300603709
+$500-1k,OLS + title attributes,-9.714253743489587
+$1k-2.5k,OLS + title attributes,-22.3031556372549
+$2.5k-5k,OLS + title attributes,-33.6681589700647
+$5k+,OLS + title attributes,-42.58290348827175
+<$100,Title Ridge (benchmark),75.25054931640625
+$100-250,Title Ridge (benchmark),17.217475592844767
+$250-500,Title Ridge (benchmark),0.7271566982045563
+$500-1k,Title Ridge (benchmark),-6.335593894675928
+$1k-2.5k,Title Ridge (benchmark),-14.139042607060182
+$2.5k-5k,Title Ridge (benchmark),-26.60713967608297
+$5k+,Title Ridge (benchmark),-36.43454751358796
+<$100,Boosted trees (challenger),57.179500636413664
+$100-250,Boosted trees (challenger),9.545864000281401
+$250-500,Boosted trees (challenger),-6.0538069879690575
+$500-1k,Boosted trees (challenger),-13.463992723229989
+$1k-2.5k,Boosted trees (challenger),-19.991623651857626
+$2.5k-5k,Boosted trees (challenger),-26.390283421773397
+$5k+,Boosted trees (challenger),-31.002488034700974
